@@ -1,0 +1,11 @@
+from data.helpers.db import Base
+from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey
+
+class TaskRoomMember(Base):
+    __tablename__ = "task_room_members"
+    member_id = Column(ForeignKey("users.id"), primary_key=True)
+    task_room_id = Column(ForeignKey("task_rooms.id"), primary_key=True)
+    isAdmin = Column(Boolean, nullable=False, default=False)
+    version = Column(BigInteger, nullable=False, default=1)
+    removedOn = Column(DateTime, nullable=True)
+    

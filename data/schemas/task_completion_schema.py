@@ -6,3 +6,4 @@ class TaskCompletionDto(BaseModel):
     taskId : str
     completionDate : int
     isDeleted : bool = False
+    version : int

@@ -9,6 +9,11 @@ from data.models.user_model import User
 from data.models.session_model import Session
 from data.models.task_model import Task
 from data.models.task_completion_model import TaskCompletion
+from data.models.task_room_model import TaskRoom
+from data.models.task_room_member_model import TaskRoomMember
+from data.models.task_for_room_model import TaskForRoom
+from data.models.task_for_room_assignee_model import TaskForRoomAssignee
+from data.models.task_completion_for_room_model import TaskCompletionForRoom
 from dotenv import load_dotenv
 import os
 

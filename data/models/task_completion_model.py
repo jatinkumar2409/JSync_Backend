@@ -1,13 +1,19 @@
-from sqlalchemy import Column, ForeignKey, DateTime, String, Boolean
 from datetime import datetime
 
+from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, String
 from sqlalchemy.orm import relationship
 
 from data.helpers.db import Base
+
+
 class TaskCompletion(Base):
     __tablename__ = "task_completions"
-    id = Column(String  ,primary_key=True, nullable=False , index=True)
-    task_id = Column(ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
-    completion_date = Column(DateTime , default=datetime.utcnow, nullable=False , index=True)
-    is_deleted = Column(Boolean , default=False)
+    id = Column(String, primary_key=True, nullable=False, index=True)
+    task_id = Column(ForeignKey("tasks.id"), nullable=False, index=True)
+    completion_date = Column(
+        DateTime, default=datetime.utcnow, nullable=False, index=True
+    )
+    completed_by = Column(String, ForeignKey("users.id"), nullable=False)
+    is_deleted = Column(Boolean, nullable=False, default=False)
+    version = Column(BigInteger, nullable=False, default=1)
     task = relationship("Task")

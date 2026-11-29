@@ -4,17 +4,30 @@ from data.helpers.db import getdb
 from data.impls.auth.AuthRepositoryImpl import AuthRepositoryImpl
 from data.impls.auth.TokenRepositoryImpl import TokenRepositoryImpl
 from data.impls.tasks.ConnectionRepoImpl import ConnectionRepoImpl, connection_repo_impl
+from data.impls.tasks.TaskCompletionForRoomRepoImpl import TaskCompletionForRoomRepoImpl
 from data.impls.tasks.TaskCompletionRepoImpl import TaskCompletionRepoImpl
 from data.impls.tasks.TaskRepositoryImpl import TaskRepositoryImpl
+from data.impls.tasks.TaskRoomRepoImpl import TaskRoomRepoImpl
 from domain.usecases.auth.LogUserInUseCase import LogUserInUseCase
 from domain.usecases.auth.RegisterUserUseCase import RegisterUserUseCase
 from domain.usecases.tasks.AddTaskUseCase import AddTaskUseCase
 from domain.usecases.tasks.DeleteTaskUseCase import DeleteTaskUseCase
 from domain.usecases.tasks.GetTasksUseCase import GetTasksUseCase
 from domain.usecases.tasks.UpdateTaskUseCase import UpdateTaskUseCase
+from domain.usecases.tasks.task_completion_for_room.AddTaskCompletionForRoomUseCase import AddTaskCompletionForRoomUseCase
+from domain.usecases.tasks.task_completion_for_room.DeleteTaskCompletionForRoomUseCase import DeleteTaskCompletionForRoomUseCase
+from domain.usecases.tasks.task_completion_for_room.LoadTaskCompletionsForRoomUseCase import LoadTaskCompletionsForRoomUseCase
 from domain.usecases.tasks.task_completions.AddTaskCompletionUseCase import AddTaskCompletionUseCase
 from domain.usecases.tasks.task_completions.DeleteTaskCompletionUseCase import DeleteTaskCompletionUseCase
 from domain.usecases.tasks.task_completions.LoadTaskCompletionsUseCase import LoadTaskCompletions
+from domain.usecases.tasks.task_room.AddTaskRoomUseCase import AddTaskRoomUseCase
+from domain.usecases.tasks.task_room.AssignUserToTaskUseCase import AssignUserToTaskUseCase
+from domain.usecases.tasks.task_room.RemoveTaskAssignmentUseCase import RemoveTaskAssignmentUseCase
+from domain.usecases.tasks.task_room.RemoveTaskRoomUseCase import RemoveTaskRoomUseCase
+from domain.usecases.tasks.task_room.UpdateTaskRoomUseCase import UpdateTaskRoomUseCase
+from domain.usecases.tasks.task_room.ValidateRoomAdminAndGetMembersUseCase import ValidateRoomAdminAndGetMembersUseCase
+from domain.usecases.tasks.task_room_members.AddTaskRoomMemberUseCase import AddTaskRoomMemberUseCase
+from domain.usecases.tasks.task_room_members.RemoveTaskRoomMemberUseCase import RemoveTaskRoomMemberUseCase
 
 
 def get_user_repo():
@@ -25,6 +38,11 @@ def get_token_repo():
 
 def get_task_repo():
     return TaskRepositoryImpl()
+
+
+def get_task_room_repo():
+    return TaskRoomRepoImpl()
+
 
 def get_auth_use_case(repo = Depends(get_user_repo) , token_repo = Depends(get_token_repo)):
     return RegisterUserUseCase(repo , token_repo)
@@ -42,6 +60,34 @@ def delete_task_use_case(repo = Depends(get_task_repo)):
     return DeleteTaskUseCase(repo)
 
 
+def remove_task_room_use_case(repo=Depends(get_task_room_repo)):
+    return RemoveTaskRoomUseCase(repo)
+
+
+def add_task_room_use_case(repo=Depends(get_task_room_repo)):
+    return AddTaskRoomUseCase(repo)
+
+
+def update_task_room_use_case(repo=Depends(get_task_room_repo)):
+    return UpdateTaskRoomUseCase(repo)
+
+
+def assign_user_to_task_use_case(repo=Depends(get_task_room_repo)):
+    return AssignUserToTaskUseCase(repo)
+
+
+def remove_task_assignment_use_case(repo=Depends(get_task_room_repo)):
+    return RemoveTaskAssignmentUseCase(repo)
+
+
+def add_task_room_member_use_case(repo=Depends(get_task_room_repo)):
+    return AddTaskRoomMemberUseCase(repo)
+
+
+def remove_task_room_member_use_case(repo=Depends(get_task_room_repo)):
+    return RemoveTaskRoomMemberUseCase(repo)
+
+
 def get_task_connection_repo():
     return connection_repo_impl
 
@@ -56,3 +102,23 @@ def delete_task_completion_use_case(repo = Depends(get_task_completion_repo)):
 
 def get_task_completions_use_case(repo = Depends(get_task_completion_repo)):
     return LoadTaskCompletions(repo)
+
+
+def get_task_completion_for_room_repo():
+    return TaskCompletionForRoomRepoImpl()
+
+
+def add_task_completion_for_room_use_case(repo=Depends(get_task_completion_for_room_repo)):
+    return AddTaskCompletionForRoomUseCase(repo)
+
+
+def delete_task_completion_for_room_use_case(repo=Depends(get_task_completion_for_room_repo)):
+    return DeleteTaskCompletionForRoomUseCase(repo)
+
+
+def get_task_completions_for_room_use_case(repo=Depends(get_task_completion_for_room_repo)):
+    return LoadTaskCompletionsForRoomUseCase(repo)
+
+
+def validate_room_admin_and_get_members_use_case(repo=Depends(get_task_room_repo)):
+    return ValidateRoomAdminAndGetMembersUseCase(repo)

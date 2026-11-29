@@ -1,0 +1,385 @@
+import logging
+from datetime import datetime, timezone
+from typing import Any, Dict, Optional
+
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
+
+from data.helpers.db import AsyncSessionLocal
+from data.helpers.exceptions import RepoException, StaleTaskRoom, StaleTaskRoomMember
+from data.models.task_for_room_assignee_model import TaskForRoomAssignee
+from data.models.task_room_member_model import TaskRoomMember
+from data.models.task_room_model import TaskRoom
+from domain.repos.tasks.TaskRoomRepo import TaskRoomRepo
+
+logger = logging.getLogger(__name__)
+
+
+def _task_room_data(task_room: Optional[TaskRoom]) -> Optional[Dict[str, Any]]:
+    if task_room is None:
+        return None
+    return {
+        column.name: getattr(task_room, column.name)
+        for column in TaskRoom.__table__.columns
+    }
+
+
+def _task_room_member_data(
+    task_room_member: Optional[TaskRoomMember],
+) -> Optional[Dict[str, Any]]:
+    if task_room_member is None:
+        return None
+    return {
+        column.name: getattr(task_room_member, column.name)
+        for column in TaskRoomMember.__table__.columns
+    }
+
+
+class TaskRoomRepoImpl(TaskRoomRepo):
+    async def save_task_room(self, task_room: TaskRoom):
+        async with AsyncSessionLocal() as db:
+            try:
+                if task_room.version != 1:
+                    existing_room = await db.execute(
+                        select(TaskRoom).where(TaskRoom.id == task_room.id)
+                    )
+                    raise StaleTaskRoom(
+                        task_room=_task_room_data(
+                            existing_room.scalar_one_or_none()
+                        )
+                    )
+                db.add(task_room)
+                await db.commit()
+                await db.refresh(task_room)
+                return task_room
+            except StaleTaskRoom:
+                await db.rollback()
+                raise
+            except IntegrityError as e:
+                await db.rollback()
+                existing_room = await db.execute(
+                    select(TaskRoom).where(TaskRoom.id == task_room.id)
+                )
+                existing_room_data = _task_room_data(
+                    existing_room.scalar_one_or_none()
+                )
+                if existing_room_data is not None:
+                    raise StaleTaskRoom(task_room=existing_room_data)
+                logger.exception("Failed to save task room")
+                raise RepoException(str(e))
+            except Exception as e:
+                await db.rollback()
+                logger.exception("Failed to save task room")
+                raise RepoException(str(e))
+
+    async def update_task_room(self, task_room: TaskRoom):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    update(TaskRoom)
+                    .where(
+                        TaskRoom.id == task_room.id,
+                        TaskRoom.version == task_room.version - 1,
+                        TaskRoom.is_deleted.is_(False),
+                    )
+                    .values(
+                        creator_id=task_room.creator_id,
+                        title=task_room.title,
+                        password=task_room.password,
+                        updated_at=datetime.now(timezone.utc).replace(tzinfo=None),
+                        version=task_room.version,
+                    )
+                )
+                if result.rowcount != 1:
+                    await db.rollback()
+                    existing_room = await db.execute(
+                        select(TaskRoom).where(TaskRoom.id == task_room.id)
+                    )
+                    raise StaleTaskRoom(
+                        task_room=_task_room_data(
+                            existing_room.scalar_one_or_none()
+                        )
+                    )
+                await db.commit()
+            except StaleTaskRoom:
+                await db.rollback()
+                raise
+            except Exception as e:
+                await db.rollback()
+                logger.exception("Failed to update task room")
+                raise RepoException(str(e))
+
+    async def remove_task_room(self, task_room_id: str, expected_version: int):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    update(TaskRoom)
+                    .where(
+                        TaskRoom.id == task_room_id,
+                        TaskRoom.version == expected_version - 1,
+                        TaskRoom.is_deleted.is_(False),
+                    )
+                    .values(
+                        is_deleted=True,
+                        updated_at=datetime.now(timezone.utc).replace(tzinfo=None),
+                        version=expected_version,
+                    )
+                )
+                if result.rowcount != 1:
+                    await db.rollback()
+                    existing_room = await db.execute(
+                        select(TaskRoom).where(TaskRoom.id == task_room_id)
+                    )
+                    raise StaleTaskRoom(
+                        task_room=_task_room_data(
+                            existing_room.scalar_one_or_none()
+                        )
+                    )
+                await db.commit()
+            except StaleTaskRoom:
+                await db.rollback()
+                raise
+            except Exception as e:
+                await db.rollback()
+                logger.exception("Failed to remove task room")
+                raise RepoException(str(e))
+
+    async def save_task_room_member(self, task_room_member: TaskRoomMember):
+        async with AsyncSessionLocal() as db:
+            try:
+                existing_member = await db.execute(
+                    select(TaskRoomMember).where(
+                        TaskRoomMember.member_id == task_room_member.member_id,
+                        TaskRoomMember.task_room_id == task_room_member.task_room_id,
+                    )
+                )
+                existing_member = existing_member.scalar_one_or_none()
+                if existing_member is not None:
+                    existing_member_data = _task_room_member_data(existing_member)
+                    if (
+                        existing_member.removedOn is None
+                        or task_room_member.version != existing_member.version + 1
+                    ):
+                        raise StaleTaskRoomMember(
+                            task_room_member=existing_member_data
+                        )
+                    result = await db.execute(
+                        update(TaskRoomMember)
+                        .where(
+                            TaskRoomMember.member_id == task_room_member.member_id,
+                            TaskRoomMember.task_room_id == task_room_member.task_room_id,
+                            TaskRoomMember.version == existing_member.version,
+                            TaskRoomMember.removedOn.is_not(None),
+                        )
+                        .values(
+                            isAdmin=task_room_member.isAdmin,
+                            removedOn=None,
+                            version=task_room_member.version,
+                        )
+                    )
+                    if result.rowcount != 1:
+                        await db.rollback()
+                        current_member = await db.execute(
+                            select(TaskRoomMember).where(
+                                TaskRoomMember.member_id == task_room_member.member_id,
+                                TaskRoomMember.task_room_id == task_room_member.task_room_id,
+                            )
+                        )
+                        raise StaleTaskRoomMember(
+                            task_room_member=_task_room_member_data(
+                                current_member.scalar_one_or_none()
+                            )
+                        )
+                    await db.commit()
+                    return task_room_member
+                if task_room_member.version != 1:
+                    raise StaleTaskRoomMember(
+                        task_room_member=None
+                    )
+                db.add(task_room_member)
+                await db.commit()
+                await db.refresh(task_room_member)
+                return task_room_member
+            except StaleTaskRoomMember:
+                await db.rollback()
+                raise
+            except IntegrityError as e:
+                await db.rollback()
+                existing_member = await db.execute(
+                    select(TaskRoomMember).where(
+                        TaskRoomMember.member_id == task_room_member.member_id,
+                        TaskRoomMember.task_room_id == task_room_member.task_room_id,
+                    )
+                )
+                existing_member_data = _task_room_member_data(
+                    existing_member.scalar_one_or_none()
+                )
+                if existing_member_data is not None:
+                    raise StaleTaskRoomMember(
+                        task_room_member=existing_member_data
+                    )
+                logger.exception("Failed to save task room member")
+                raise RepoException(str(e))
+            except Exception as e:
+                await db.rollback()
+                logger.exception("Failed to save task room member")
+                raise RepoException(str(e))
+
+    async def remove_task_room_member(
+        self, member_id: str, task_room_id: str, expected_version: int
+    ):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    update(TaskRoomMember)
+                    .where(
+                        TaskRoomMember.member_id == member_id,
+                        TaskRoomMember.task_room_id == task_room_id,
+                        TaskRoomMember.version == expected_version - 1,
+                        TaskRoomMember.removedOn.is_(None),
+                    )
+                    .values(
+                        removedOn=datetime.now(timezone.utc).replace(tzinfo=None),
+                        version=expected_version,
+                    )
+                )
+                if result.rowcount != 1:
+                    await db.rollback()
+                    existing_member = await db.execute(
+                        select(TaskRoomMember).where(
+                            TaskRoomMember.member_id == member_id,
+                            TaskRoomMember.task_room_id == task_room_id,
+                        )
+                    )
+                    raise StaleTaskRoomMember(
+                        task_room_member=_task_room_member_data(
+                            existing_member.scalar_one_or_none()
+                        )
+                    )
+                await db.commit()
+            except StaleTaskRoomMember:
+                await db.rollback()
+                raise
+            except Exception as e:
+                await db.rollback()
+                logger.exception("Failed to remove task room member")
+                raise RepoException(str(e))
+
+    async def assign_user_to_task(self, assignment: TaskForRoomAssignee):
+        async with AsyncSessionLocal() as db:
+            try:
+                db.add(assignment)
+                await db.commit()
+                await db.refresh(assignment)
+                return assignment
+            except IntegrityError as e:
+                await db.rollback()
+                existing_assignment = await db.execute(
+                    select(TaskForRoomAssignee).where(
+                        TaskForRoomAssignee.room_id == assignment.room_id,
+                        TaskForRoomAssignee.task_for_room_id
+                        == assignment.task_for_room_id,
+                        TaskForRoomAssignee.assignee_id == assignment.assignee_id,
+                    )
+                )
+                if existing_assignment.scalar_one_or_none() is not None:
+                    raise RepoException("Task is already assigned to this user")
+                logger.exception("Failed to assign task to user")
+                raise RepoException(str(e))
+            except Exception as e:
+                await db.rollback()
+                logger.exception("Failed to assign task to user")
+                raise RepoException(str(e))
+
+    async def remove_task_assignment(
+        self, room_id: str, task_for_room_id: str, assignee_id: str
+    ):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    delete(TaskForRoomAssignee).where(
+                        TaskForRoomAssignee.room_id == room_id,
+                        TaskForRoomAssignee.task_for_room_id == task_for_room_id,
+                        TaskForRoomAssignee.assignee_id == assignee_id,
+                    )
+                )
+                if result.rowcount != 1:
+                    await db.rollback()
+                    raise RepoException("Task assignment not found")
+                await db.commit()
+            except RepoException:
+                await db.rollback()
+                raise
+            except Exception as e:
+                await db.rollback()
+                logger.exception("Failed to remove task assignment")
+                raise RepoException(str(e))
+
+    async def get_task_room(self, room_id: str) -> Optional[TaskRoom]:
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskRoom).where(
+                        TaskRoom.id == room_id,
+                        TaskRoom.is_deleted.is_(False),
+                    )
+                )
+                return result.scalar_one_or_none()
+            except Exception as e:
+                logger.exception("Failed to get task room")
+                raise RepoException(str(e))
+
+    async def is_user_admin(self, room_id: str, user_id: str) -> bool:
+        async with AsyncSessionLocal() as db:
+            try:
+                room_result = await db.execute(
+                    select(TaskRoom).where(
+                        TaskRoom.id == room_id,
+                        TaskRoom.is_deleted.is_(False),
+                    )
+                )
+                room = room_result.scalar_one_or_none()
+                if room is None:
+                    return False
+                if room.creator_id == user_id:
+                    return True
+
+                member_result = await db.execute(
+                    select(TaskRoomMember).where(
+                        TaskRoomMember.task_room_id == room_id,
+                        TaskRoomMember.member_id == user_id,
+                        TaskRoomMember.isAdmin.is_(True),
+                        TaskRoomMember.removedOn.is_(None),
+                    )
+                )
+                return member_result.scalar_one_or_none() is not None
+            except Exception as e:
+                logger.exception("Failed to check admin status")
+                raise RepoException(str(e))
+
+    async def get_room_member_ids(self, room_id: str) -> list[str]:
+        async with AsyncSessionLocal() as db:
+            try:
+                room_result = await db.execute(
+                    select(TaskRoom).where(
+                        TaskRoom.id == room_id,
+                        TaskRoom.is_deleted.is_(False),
+                    )
+                )
+                room = room_result.scalar_one_or_none()
+                if room is None:
+                    return []
+
+                members_result = await db.execute(
+                    select(TaskRoomMember.member_id).where(
+                        TaskRoomMember.task_room_id == room_id,
+                        TaskRoomMember.removedOn.is_(None),
+                    )
+                )
+                member_ids = set(members_result.scalars().all())
+                member_ids.add(room.creator_id)
+                return list(member_ids)
+            except Exception as e:
+                logger.exception("Failed to get room member IDs")
+                raise RepoException(str(e))
+

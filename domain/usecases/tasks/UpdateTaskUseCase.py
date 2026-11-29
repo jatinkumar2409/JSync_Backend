@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from data.helpers.exceptions import UseCaseException, RepoException
+from data.helpers.exceptions import UseCaseException, RepoException, StaleVersionException
 from data.models.task_model import Task
 from data.schemas.task_schema import TaskDTO
 from domain.repos.tasks.TaskRepository import TaskRepository
@@ -18,9 +18,12 @@ class UpdateTaskUseCase:
             task = Task(
                 id=task_dto.id, task_name=task_dto.taskName, user_id=task_dto.userId, due_at=due_at,
                 type=task_dto.type, priority=task_dto.priority, has_done=task_dto.hasDone, tags=task_dto.tags  , belongs_to_date = datetime.fromtimestamp(task_dto.belongsToDate / 1000) ,
-                expiry_time= datetime.fromtimestamp(task_dto.expiryTime / 1000) if task_dto.expiryTime is not None else None
+                expiry_time= datetime.fromtimestamp(task_dto.expiryTime / 1000) if task_dto.expiryTime is not None else None , is_deleted=task_dto.isDeleted,
+                version=task_dto.version
             )
             await self.repo.update_task_to_db(task)
+        except StaleVersionException:
+            raise
         except RepoException as e:
             raise UseCaseException(str(e))
         except Exception as e:

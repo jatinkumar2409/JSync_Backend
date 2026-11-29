@@ -8,7 +8,3 @@ class AuthRepository(ABC):
     @abstractmethod
     async def save_user_to_db(self , user : User):
         pass
-
-    @abstractmethod
-    async def get_user_from_db(self , email : str , password : str):
-        pass

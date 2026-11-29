@@ -16,3 +16,4 @@ class TaskDTO(BaseModel):
     belongsToDate : int = 0
     expiryTime : Optional[int] = None
     isDeleted : bool = False
+    version : int

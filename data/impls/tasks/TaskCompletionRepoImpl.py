@@ -1,9 +1,10 @@
 from datetime import datetime
+from typing import Any, Dict, Optional
 
 from sqlalchemy import update, select, and_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from data.helpers.exceptions import RepoException
+from data.helpers.exceptions import RepoException, StaleTaskCompletion
 from data.models.task_completion_model import TaskCompletion
 from data.models.task_model import Task
 from domain.repos.tasks.TaskCompletionRepo import TaskCompletionRepo
@@ -11,31 +12,86 @@ from domain.repos.tasks.TaskCompletionRepo import TaskCompletionRepo
 from data.helpers.db import AsyncSessionLocal  # 👈 import sessionmaker
 
 
+def _task_completion_data(
+    task_completion: Optional[TaskCompletion],
+) -> Optional[Dict[str, Any]]:
+    if task_completion is None:
+        return None
+    return {
+        column.name: getattr(task_completion, column.name)
+        for column in TaskCompletion.__table__.columns
+    }
+
+
 class TaskCompletionRepoImpl(TaskCompletionRepo):
     async def save_task_completion(self, task_completion: TaskCompletion):
         async with AsyncSessionLocal() as db:
             try:
+                if task_completion.version != 1:
+                    existing_completion = await db.execute(
+                        select(TaskCompletion).where(
+                            TaskCompletion.id == task_completion.id
+                        )
+                    )
+                    raise StaleTaskCompletion(
+                        task_completion=_task_completion_data(
+                            existing_completion.scalar_one_or_none()
+                        )
+                    )
                 db.add(task_completion)
                 await db.commit()
                 await db.refresh(task_completion)
                 return task_completion
+            except StaleTaskCompletion:
+                await db.rollback()
+                raise
             except IntegrityError as e:
                 await db.rollback()
+                existing_completion = await db.execute(
+                    select(TaskCompletion).where(
+                        TaskCompletion.id == task_completion.id
+                    )
+                )
+                existing_completion_data = _task_completion_data(
+                    existing_completion.scalar_one_or_none()
+                )
+                if existing_completion_data is not None:
+                    raise StaleTaskCompletion(
+                        task_completion=existing_completion_data
+                    )
                 raise RepoException(str(e))
             except Exception as e:
                 await db.rollback()
                 raise RepoException(str(e))
 
-    async def delete_task_completion(self, task_completion_id: str):
+    async def delete_task_completion(self, task_completion_id: str, expected_version: int):
         async with AsyncSessionLocal() as db:
             try:
                 dl_query = (
                     update(TaskCompletion)
-                    .where(TaskCompletion.id == task_completion_id)
-                    .values(is_deleted=True)
+                    .where(
+                        TaskCompletion.id == task_completion_id,
+                        TaskCompletion.version == expected_version - 1,
+                    )
+                    .values(is_deleted=True, version=expected_version)
                 )
-                await db.execute(dl_query)
+                result = await db.execute(dl_query)
+                if result.rowcount != 1:
+                    await db.rollback()
+                    existing_completion = await db.execute(
+                        select(TaskCompletion).where(
+                            TaskCompletion.id == task_completion_id
+                        )
+                    )
+                    raise StaleTaskCompletion(
+                        task_completion=_task_completion_data(
+                            existing_completion.scalar_one_or_none()
+                        )
+                    )
                 await db.commit()
+            except StaleTaskCompletion:
+                await db.rollback()
+                raise
             except Exception as e:
                 await db.rollback()
                 raise RepoException(str(e))

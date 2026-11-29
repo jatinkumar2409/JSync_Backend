@@ -3,7 +3,7 @@ from starlette.responses import JSONResponse
 
 from data.helpers.exceptions import UseCaseException
 from data.models.user_model import User
-from data.schemas.user_schema import Sign_In_Request, User_Schema, Sign_Up_Request
+from data.schemas.user_schema import Sign_In_Request, Sign_Up_Request
 from domain.usecases.auth.LogUserInUseCase import LogUserInUseCase
 from domain.usecases.auth.RegisterUserUseCase import RegisterUserUseCase
 from presentation.deps.dependencies import get_auth_use_case, log_in_use_case

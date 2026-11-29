@@ -7,7 +7,9 @@ class TaskCompletionRepo(ABC):
         pass
 
     @abstractmethod
-    async def delete_task_completion(self , task_completion_id):
+    async def delete_task_completion(
+        self, task_completion_id: str, expected_version: int
+    ):
         pass
 
     @abstractmethod

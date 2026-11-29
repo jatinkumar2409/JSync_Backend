@@ -10,7 +10,7 @@ from data.helpers.exceptions import TokenExpiredException, TokenValidationExcept
 SECRET_KEY = "supersecretkey"
 ALGORITHM = "HS256"
 
-ACCESS_TOKEN_EXPIRE_SECONDS = 20
+ACCESS_TOKEN_EXPIRE_SECONDS = 120 * 60
 #to be for development only change it to 120 * 60 later
 
 def create_access_token(data: dict):

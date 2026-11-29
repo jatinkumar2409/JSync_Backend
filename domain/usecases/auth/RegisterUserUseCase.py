@@ -1,5 +1,6 @@
 from data.helpers.exceptions import RepoException, UseCaseException
 from data.helpers.jwt_auth import create_access_token
+from data.helpers.password_hashing import hash_password
 from data.models.session_model import Session
 from data.models.user_model import User
 from data.schemas.user_schema import User_Schema
@@ -17,16 +18,16 @@ class RegisterUserUseCase:
             existing_user = await self.repo.get_user_from_email(user.email)
             if existing_user:
                 raise ValueError("Email already exists")
+            user.password = hash_password(user.password)
             user = await self.repo.save_user_to_db(user)
             user_dict = User_Schema(
                 id=user.id,
                 name=user.name,
-                password=user.password,
                 email=user.email,
                 profile=user.profile
             )
-            session : Session = await self.token_repo.save_session(user_dict.dict())
-            access_token = create_access_token(user_dict.dict())
+            session: Session = await self.token_repo.save_session(user_dict.model_dump())
+            access_token = create_access_token(user_dict.model_dump())
 
             return [access_token , session.id , user.id]
         except RepoException as e:

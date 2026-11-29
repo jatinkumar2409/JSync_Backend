@@ -4,7 +4,6 @@ class User_Schema(BaseModel):
     id : str
     name : str
     email : str
-    password : str
     profile : str
 
 class Sign_Up_Request(BaseModel):
