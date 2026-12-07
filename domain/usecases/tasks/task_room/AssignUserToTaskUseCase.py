@@ -18,6 +18,7 @@ class AssignUserToTaskUseCase:
                 assignee_id=assignment_dto.assigneeId,
                 assigner_id=assignment_dto.assignerId,
                 assigned_at=datetime.fromtimestamp(assignment_dto.assignedAt / 1000),
+                version=assignment_dto.version,
             )
             await self.repo.assign_user_to_task(assignment)
         except RepoException as e:

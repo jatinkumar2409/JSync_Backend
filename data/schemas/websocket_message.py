@@ -2,7 +2,10 @@ from typing import Annotated, Literal, Union
 
 from pydantic import BaseModel, Field
 
+from data.schemas.task_completion_for_room_schema import TaskCompletionForRoomDto
 from data.schemas.task_completion_schema import TaskCompletionDto
+from data.schemas.task_for_room_assignee_schema import TaskForRoomAssigneeDto
+from data.schemas.task_for_room_schema import TaskForRoomDto
 from data.schemas.task_room_member_schema import TaskRoomMemberDto
 from data.schemas.task_room_schema import TaskRoomDto
 from data.schemas.task_schema import TaskDTO
@@ -36,36 +39,81 @@ class DeleteTaskCompletionMessage(BaseModel):
 class AddTaskForRoomMessage(BaseModel):
     type: Literal["add_task_for_room"] = "add_task_for_room"
     taskRoomId: str
-    task: TaskDTO
+    task: Union[TaskForRoomDto, TaskDTO]
 
 
 class UpdateTaskForRoomMessage(BaseModel):
     type: Literal["update_task_for_room"] = "update_task_for_room"
     taskRoomId: str
-    task: TaskDTO
+    task: Union[TaskForRoomDto, TaskDTO]
+
+
+class DeleteTaskForRoomMessage(BaseModel):
+    type: Literal["delete_task_for_room"] = "delete_task_for_room"
+    taskRoomId: str
+    task: Union[TaskForRoomDto, TaskDTO]
+
+
+class AddTaskCompletionForRoomMessage(BaseModel):
+    type: Literal["add_task_completion_for_room", "add_task_completion"] = (
+        "add_task_completion_for_room"
+    )
+    taskRoomId: str
+    taskCompletion: TaskCompletionForRoomDto
+
+
+class DeleteTaskCompletionForRoomMessage(BaseModel):
+    type: Literal[
+        "delete_task_completion_for_room",
+        "delete_task_completion",
+        "remove_task_completion",
+    ] = "delete_task_completion_for_room"
+    taskRoomId: str
+    taskCompletion: TaskCompletionForRoomDto
+
+
+class AssignTaskMessage(BaseModel):
+    type: Literal["assign_task"] = "assign_task"
+    taskRoomId: str
+    assignment: TaskForRoomAssigneeDto
+
+
+class UnassignTaskMessage(BaseModel):
+    type: Literal["unassign_task"] = "unassign_task"
+    taskRoomId: str
+    roomId: str
+    taskForRoomId: str
+    assigneeId: str
+
+
+class JoinMemberMessage(BaseModel):
+    type: Literal["join_member", "add_member_to_room"] = "join_member"
+    taskRoomId: str
+    member: TaskRoomMemberDto
+
+
+class RemoveMemberMessage(BaseModel):
+    type: Literal["remove_member", "remove_member_from_room"] = "remove_member"
+    taskRoomId: str
+    member: TaskRoomMemberDto
 
 
 class AddMemberToRoomMessage(BaseModel):
     type: Literal["add_member_to_room"] = "add_member_to_room"
+    taskRoomId: str
     member: TaskRoomMemberDto
 
 
 class RemoveMemberFromRoomMessage(BaseModel):
     type: Literal["remove_member_from_room"] = "remove_member_from_room"
+    taskRoomId: str
     member: TaskRoomMemberDto
 
 
 class UpdateRoomMessage(BaseModel):
     type: Literal["update_room"] = "update_room"
+    taskRoomId: str
     room: TaskRoomDto
-
-
-class AddTaskCompletionForRoomMessage(BaseModel):
-    type: Literal["add_task_completion"] = "add_task_completion"
-
-
-class RemoveTaskCompletionForRoomMessage(BaseModel):
-    type: Literal["remove_task_completion"] = "remove_task_completion"
 
 
 class ErrorMessage(BaseModel):
@@ -90,11 +138,16 @@ WebsocketMessage = Annotated[
         DeleteTaskCompletionMessage,
         AddTaskForRoomMessage,
         UpdateTaskForRoomMessage,
+        DeleteTaskForRoomMessage,
+        AddTaskCompletionForRoomMessage,
+        DeleteTaskCompletionForRoomMessage,
+        AssignTaskMessage,
+        UnassignTaskMessage,
+        JoinMemberMessage,
+        RemoveMemberMessage,
         AddMemberToRoomMessage,
         RemoveMemberFromRoomMessage,
         UpdateRoomMessage,
-        AddTaskCompletionForRoomMessage,
-        RemoveTaskCompletionForRoomMessage,
         ErrorMessage,
         PingMessage,
         PongMessage,

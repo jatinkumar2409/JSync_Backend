@@ -16,6 +16,13 @@ class StaleTask(StaleVersionException):
         super().__init__(message)
 
 
+class StaleTaskForRoom(StaleVersionException):
+    def __init__(self, message: str = "STALE_VERSION", task_for_room=None):
+        self.task_for_room = task_for_room
+        self.data = task_for_room
+        super().__init__(message)
+
+
 class StaleTaskCompletion(StaleVersionException):
     def __init__(self, message: str = "STALE_VERSION", task_completion=None):
         self.task_completion = task_completion

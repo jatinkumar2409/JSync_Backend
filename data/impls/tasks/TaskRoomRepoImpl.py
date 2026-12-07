@@ -49,6 +49,15 @@ class TaskRoomRepoImpl(TaskRoomRepo):
                         )
                     )
                 db.add(task_room)
+                db.add(
+                    TaskRoomMember(
+                        member_id=task_room.creator_id,
+                        task_room_id=task_room.id,
+                        isAdmin=True,
+                        version=1,
+                        removedOn=None,
+                    )
+                )
                 await db.commit()
                 await db.refresh(task_room)
                 return task_room
@@ -357,6 +366,33 @@ class TaskRoomRepoImpl(TaskRoomRepo):
                 logger.exception("Failed to check admin status")
                 raise RepoException(str(e))
 
+    async def is_user_member(self, room_id: str, user_id: str) -> bool:
+        async with AsyncSessionLocal() as db:
+            try:
+                room_result = await db.execute(
+                    select(TaskRoom).where(
+                        TaskRoom.id == room_id,
+                        TaskRoom.is_deleted.is_(False),
+                    )
+                )
+                room = room_result.scalar_one_or_none()
+                if room is None:
+                    return False
+                if room.creator_id == user_id:
+                    return True
+
+                member_result = await db.execute(
+                    select(TaskRoomMember).where(
+                        TaskRoomMember.task_room_id == room_id,
+                        TaskRoomMember.member_id == user_id,
+                        TaskRoomMember.removedOn.is_(None),
+                    )
+                )
+                return member_result.scalar_one_or_none() is not None
+            except Exception as e:
+                logger.exception("Failed to check room membership")
+                raise RepoException(str(e))
+
     async def get_room_member_ids(self, room_id: str) -> list[str]:
         async with AsyncSessionLocal() as db:
             try:
@@ -381,5 +417,89 @@ class TaskRoomRepoImpl(TaskRoomRepo):
                 return list(member_ids)
             except Exception as e:
                 logger.exception("Failed to get room member IDs")
+                raise RepoException(str(e))
+
+    async def get_user_active_room_ids(self, user_id: str) -> list[str]:
+        async with AsyncSessionLocal() as db:
+            try:
+                creator_rooms = await db.execute(
+                    select(TaskRoom.id).where(
+                        TaskRoom.creator_id == user_id,
+                        TaskRoom.is_deleted.is_(False),
+                    )
+                )
+                member_rooms = await db.execute(
+                    select(TaskRoomMember.task_room_id)
+                    .join(TaskRoom, TaskRoomMember.task_room_id == TaskRoom.id)
+                    .where(
+                        TaskRoomMember.member_id == user_id,
+                        TaskRoomMember.removedOn.is_(None),
+                        TaskRoom.is_deleted.is_(False),
+                    )
+                )
+                room_ids = set(creator_rooms.scalars().all()).union(
+                    set(member_rooms.scalars().all())
+                )
+                return list(room_ids)
+            except Exception as e:
+                logger.exception("Failed to get user active room IDs")
+                raise RepoException(str(e))
+
+    async def load_rooms_after_seq(self, room_ids: list[str], after_seq: int):
+        if not room_ids:
+            return []
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskRoom)
+                    .where(
+                        TaskRoom.id.in_(room_ids),
+                        TaskRoom.seq > after_seq,
+                    )
+                    .order_by(TaskRoom.seq.asc())
+                )
+                return result.scalars().all()
+            except Exception as e:
+                logger.exception("Failed to load rooms after seq")
+                raise RepoException(str(e))
+
+    async def load_room_members_after_seq(
+        self, room_ids: list[str], after_seq: int
+    ):
+        if not room_ids:
+            return []
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskRoomMember)
+                    .where(
+                        TaskRoomMember.task_room_id.in_(room_ids),
+                        TaskRoomMember.seq > after_seq,
+                    )
+                    .order_by(TaskRoomMember.seq.asc())
+                )
+                return result.scalars().all()
+            except Exception as e:
+                logger.exception("Failed to load room members after seq")
+                raise RepoException(str(e))
+
+    async def load_task_assignments_after_seq(
+        self, room_ids: list[str], after_seq: int
+    ):
+        if not room_ids:
+            return []
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskForRoomAssignee)
+                    .where(
+                        TaskForRoomAssignee.room_id.in_(room_ids),
+                        TaskForRoomAssignee.seq > after_seq,
+                    )
+                    .order_by(TaskForRoomAssignee.seq.asc())
+                )
+                return result.scalars().all()
+            except Exception as e:
+                logger.exception("Failed to load task assignments after seq")
                 raise RepoException(str(e))
 

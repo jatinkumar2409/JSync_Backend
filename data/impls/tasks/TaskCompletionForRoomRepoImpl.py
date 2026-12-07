@@ -122,3 +122,25 @@ class TaskCompletionForRoomRepoImpl(TaskCompletionForRoomRepo):
                 return result.scalars().all()
             except SQLAlchemyError as e:
                 raise RepoException(str(e))
+
+    async def load_task_completions_for_rooms_after_seq(
+        self, room_ids: list[str], after_seq: int
+    ):
+        if not room_ids:
+            return []
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskCompletionForRoom)
+                    .join(TaskForRoom, TaskCompletionForRoom.task_id == TaskForRoom.id)
+                    .where(
+                        and_(
+                            TaskForRoom.room_id.in_(room_ids),
+                            TaskCompletionForRoom.seq > after_seq,
+                        )
+                    )
+                    .order_by(TaskCompletionForRoom.seq.asc())
+                )
+                return result.scalars().all()
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))

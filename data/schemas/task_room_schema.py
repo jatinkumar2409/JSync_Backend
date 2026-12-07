@@ -10,3 +10,4 @@ class TaskRoomDto(BaseModel):
     createdAt: int
     version: int
     isDeleted: bool = False
+    seq: int = 0

@@ -1,20 +1,39 @@
-from data.helpers.db import Base
-from sqlalchemy import Column, String, DateTime, ForeignKey ,Integer , Boolean , BigInteger
-from sqlalchemy.orm import relationship
 from datetime import datetime
+
+from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, Integer, String
+from sqlalchemy.orm import relationship
+
+from data.helpers.db import Base, sync_seq
+
+
 class Task(Base):
     __tablename__ = "tasks"
-    id = Column(String , primary_key=True , index=True)
-    task_name = Column(String , nullable=False)
+    id = Column(String, primary_key=True, index=True)
+    task_name = Column(String, nullable=False)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
-    due_at = Column(DateTime , nullable=True)
-    type  = Column(Integer , nullable=False)
-    priority = Column(Integer , nullable=False)
-    has_done = Column(Boolean ,nullable=False , default=False)
-    tags = Column(String , nullable= False)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow , onupdate=datetime.utcnow , index=True)
-    version = Column(BigInteger , nullable=False , default=1)
-    belongs_to_date = Column(DateTime , nullable=False, default=datetime.utcnow , index=True)
-    expiry_time = Column(DateTime , nullable=True)
-    is_deleted = Column(Boolean , nullable=False , default=False)
+    due_at = Column(DateTime, nullable=True)
+    type = Column(Integer, nullable=False)
+    priority = Column(Integer, nullable=False)
+    has_done = Column(Boolean, nullable=False, default=False)
+    tags = Column(String, nullable=False)
+    updated_at = Column(
+        DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+        onupdate=datetime.utcnow,
+        index=True,
+    )
+    version = Column(BigInteger, nullable=False, default=1)
+    belongs_to_date = Column(
+        DateTime, nullable=False, default=datetime.utcnow, index=True
+    )
+    expiry_time = Column(DateTime, nullable=True)
+    is_deleted = Column(Boolean, nullable=False, default=False)
+    seq = Column(
+        BigInteger,
+        sync_seq,
+        server_default=sync_seq.next_value(),
+        nullable=False,
+        index=True,
+    )
     user = relationship("User")

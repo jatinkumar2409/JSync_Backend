@@ -1,7 +1,7 @@
 from collections import defaultdict
 
 from fastapi import WebSocket
-from pydantic import TypeAdapter, ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 
 from data.helpers.db import AsyncSessionLocal
@@ -13,43 +13,77 @@ from data.helpers.exceptions import (
 from data.helpers.jwt_auth import verify_token
 from data.models.task_room_member_model import TaskRoomMember
 from data.models.task_room_model import TaskRoom
+from data.schemas.task_for_room_schema import TaskForRoomDto
 from data.schemas.websocket_message import (
     AddMemberToRoomMessage,
     AddTaskCompletionForRoomMessage,
     AddTaskForRoomMessage,
+    AssignTaskMessage,
+    DeleteTaskCompletionForRoomMessage,
     DeleteTaskCompletionMessage,
+    DeleteTaskForRoomMessage,
     DeleteTaskMessage,
     ErrorMessage,
+    JoinMemberMessage,
     PingMessage,
     PongMessage,
     RemoveMemberFromRoomMessage,
-    RemoveTaskCompletionForRoomMessage,
+    RemoveMemberMessage,
     TaskCompletionMessage,
     TaskMessage,
+    UnassignTaskMessage,
     UpdateRoomMessage,
     UpdateTaskForRoomMessage,
     UpdateTaskMessage,
-    WebsocketMessage,
 )
 from domain.repos.tasks.ConnectionRepository import ConnectionRepository
 from domain.usecases.tasks.AddTaskUseCase import AddTaskUseCase
 from domain.usecases.tasks.DeleteTaskUseCase import DeleteTaskUseCase
 from domain.usecases.tasks.UpdateTaskUseCase import UpdateTaskUseCase
-from domain.usecases.tasks.task_completions.AddTaskCompletionUseCase import AddTaskCompletionUseCase
-from domain.usecases.tasks.task_completions.DeleteTaskCompletionUseCase import DeleteTaskCompletionUseCase
+from domain.usecases.tasks.task_completion_for_room.AddTaskCompletionForRoomUseCase import (
+    AddTaskCompletionForRoomUseCase,
+)
+from domain.usecases.tasks.task_completion_for_room.DeleteTaskCompletionForRoomUseCase import (
+    DeleteTaskCompletionForRoomUseCase,
+)
+from domain.usecases.tasks.task_completions.AddTaskCompletionUseCase import (
+    AddTaskCompletionUseCase,
+)
+from domain.usecases.tasks.task_completions.DeleteTaskCompletionUseCase import (
+    DeleteTaskCompletionUseCase,
+)
+from domain.usecases.tasks.task_for_room.AddTaskForRoomUseCase import (
+    AddTaskForRoomUseCase,
+)
+from domain.usecases.tasks.task_for_room.DeleteTaskForRoomUseCase import (
+    DeleteTaskForRoomUseCase,
+)
+from domain.usecases.tasks.task_for_room.UpdateTaskForRoomUseCase import (
+    UpdateTaskForRoomUseCase,
+)
+from domain.usecases.tasks.task_room.AssignUserToTaskUseCase import (
+    AssignUserToTaskUseCase,
+)
+from domain.usecases.tasks.task_room.RemoveTaskAssignmentUseCase import (
+    RemoveTaskAssignmentUseCase,
+)
+from domain.usecases.tasks.task_room.UpdateTaskRoomUseCase import UpdateTaskRoomUseCase
 from domain.usecases.tasks.task_room.ValidateRoomAdminAndGetMembersUseCase import (
     ValidateRoomAdminAndGetMembersUseCase,
 )
-
-
-websocket_message_adapter = TypeAdapter(WebsocketMessage)
+from domain.usecases.tasks.task_room_members.AddTaskRoomMemberUseCase import (
+    AddTaskRoomMemberUseCase,
+)
+from domain.usecases.tasks.task_room_members.RemoveTaskRoomMemberUseCase import (
+    RemoveTaskRoomMemberUseCase,
+)
 
 
 class ConnectionRepoImpl(ConnectionRepository):
     def __init__(self):
         self.connections = defaultdict(list)
 
-    async def validate_connection(self , websocket : WebSocket):
+    async def validate_connection(self, websocket: WebSocket):
         token = websocket.query_params.get("token")
         if not token:
             raise TokenExpiredException
@@ -58,7 +92,7 @@ class ConnectionRepoImpl(ConnectionRepository):
 
     async def connect(self, user_id, websocket):
         self.connections[user_id].append(websocket)
-        print("Websocket connected with" + user_id)
+        print("Websocket connected with " + user_id)
 
     async def disconnect(self, user_id, websocket):
         print("disconnect has been called")
@@ -67,6 +101,47 @@ class ConnectionRepoImpl(ConnectionRepository):
                 self.connections[user_id].remove(websocket)
             if len(self.connections[user_id]) == 0:
                 del self.connections[user_id]
+
+    async def _get_room_members(self, room_id: str) -> list[str]:
+        async with AsyncSessionLocal() as db:
+            room_result = await db.execute(
+                select(TaskRoom).where(
+                    TaskRoom.id == room_id, TaskRoom.is_deleted.is_(False)
+                )
+            )
+            room = room_result.scalar_one_or_none()
+            if room is None:
+                raise UseCaseException("Task room does not exist")
+
+            members_result = await db.execute(
+                select(TaskRoomMember.member_id).where(
+                    TaskRoomMember.task_room_id == room_id,
+                    TaskRoomMember.removedOn.is_(None),
+                )
+            )
+            member_ids = set(members_result.scalars().all())
+            member_ids.add(room.creator_id)
+            return list(member_ids)
+
+    async def _broadcast_to_members(
+        self, member_ids: list[str], message_model: BaseModel
+    ):
+        payload = message_model.model_dump(mode="json")
+        for member_id in member_ids:
+            for connection in tuple(self.connections.get(member_id, ())):
+                await connection.send_json(payload)
+
+    async def _broadcast_to_user(self, user_id: str, message_model: BaseModel):
+        payload = message_model.model_dump(mode="json")
+        for connection in tuple(self.connections.get(user_id, ())):
+            await connection.send_json(payload)
+
+    async def broadcast_to_room(self, room_id: str, message_model: BaseModel):
+        member_ids = await self._get_room_members(room_id)
+        await self._broadcast_to_members(member_ids, message_model)
+
+    async def broadcast_to_user(self, user_id: str, message_model: BaseModel):
+        await self._broadcast_to_user(user_id, message_model)
 
     async def send_message(
         self,
@@ -79,9 +154,22 @@ class ConnectionRepoImpl(ConnectionRepository):
         add_task_completion_use_case: AddTaskCompletionUseCase = None,
         delete_task_completion_use_case: DeleteTaskCompletionUseCase = None,
         validate_room_admin_and_get_members_use_case: ValidateRoomAdminAndGetMembersUseCase = None,
+        add_task_for_room_use_case: AddTaskForRoomUseCase = None,
+        update_task_for_room_use_case: UpdateTaskForRoomUseCase = None,
+        delete_task_for_room_use_case: DeleteTaskForRoomUseCase = None,
+        add_task_completion_for_room_use_case: AddTaskCompletionForRoomUseCase = None,
+        delete_task_completion_for_room_use_case: DeleteTaskCompletionForRoomUseCase = None,
+        assign_user_to_task_use_case: AssignUserToTaskUseCase = None,
+        remove_task_assignment_use_case: RemoveTaskAssignmentUseCase = None,
+        add_task_room_member_use_case: AddTaskRoomMemberUseCase = None,
+        remove_task_room_member_use_case: RemoveTaskRoomMemberUseCase = None,
+        update_task_room_use_case: UpdateTaskRoomUseCase = None,
     ):
-        message_type = message.get("type", "unknown") if isinstance(message, dict) else "unknown"
+        message_type = (
+            message.get("type", "unknown") if isinstance(message, dict) else "unknown"
+        )
         try:
+            # Ensure task userId defaults to connected user_id for personal tasks
             if isinstance(message, dict) and message_type in {
                 "task",
                 "update_task",
@@ -94,57 +182,201 @@ class ConnectionRepoImpl(ConnectionRepository):
                     task["userId"] = task.get("userId") or user_id
                     message["task"] = task
 
-            incoming_message = websocket_message_adapter.validate_python(message)
-            broadcast_message: WebsocketMessage | None = None
+            match message_type:
+                # -------------------------------------------------------------
+                # Personal Tasks & Completions
+                # -------------------------------------------------------------
+                case "task":
+                    msg = TaskMessage.model_validate(message)
+                    if add_task_use_case is not None:
+                        await add_task_use_case.execute(msg.task)
+                    await self._broadcast_to_user(user_id, msg)
 
-            match incoming_message:
-                case TaskMessage(task=task):
-                    await add_task_use_case.execute(task)
-                    broadcast_message = incoming_message
-                case UpdateTaskMessage(task=task):
-                    await update_task_use_case.execute(task)
-                    broadcast_message = incoming_message
-                case DeleteTaskMessage(task=task):
-                    await delete_task_use_case.execute(task.id, task.version)
-                    broadcast_message = incoming_message
-                case TaskCompletionMessage(taskCompletion=task_completion):
-                    await add_task_completion_use_case.execute(task_completion)
-                    broadcast_message = incoming_message
-                case DeleteTaskCompletionMessage(taskCompletion=task_completion):
-                    await delete_task_completion_use_case.execute(
-                        task_completion.id, task_completion.version
-                    )
-                    broadcast_message = incoming_message
-                case AddTaskForRoomMessage(taskRoomId=room_id) | UpdateTaskForRoomMessage(taskRoomId=room_id):
-                    if validate_room_admin_and_get_members_use_case is not None:
-                        member_ids = await validate_room_admin_and_get_members_use_case.execute(
-                            room_id, user_id
+                case "update_task":
+                    msg = UpdateTaskMessage.model_validate(message)
+                    if update_task_use_case is not None:
+                        await update_task_use_case.execute(msg.task)
+                    await self._broadcast_to_user(user_id, msg)
+
+                case "delete_task":
+                    msg = DeleteTaskMessage.model_validate(message)
+                    if delete_task_use_case is not None:
+                        await delete_task_use_case.execute(
+                            msg.task.id, msg.task.version
                         )
-                        payload = incoming_message.model_dump(mode="json")
-                        for member_id in member_ids:
-                            for connection in tuple(self.connections.get(member_id, ())):
-                                await connection.send_json(payload)
-                case PingMessage():
-                    await websocket.send_json(PongMessage().model_dump(mode="json"))
-                case (
-                    AddMemberToRoomMessage()
-                    | RemoveMemberFromRoomMessage()
-                    | UpdateRoomMessage()
-                    | AddTaskCompletionForRoomMessage()
-                    | RemoveTaskCompletionForRoomMessage()
-                    | ErrorMessage()
-                    | PongMessage()
-                ):
-                    pass
+                    await self._broadcast_to_user(user_id, msg)
 
-            if broadcast_message is not None:
-                payload = broadcast_message.model_dump(mode="json")
-                for connection in tuple(self.connections.get(user_id, ())):
-                    await connection.send_json(payload)
+                case "task_completion":
+                    msg = TaskCompletionMessage.model_validate(message)
+                    if add_task_completion_use_case is not None:
+                        await add_task_completion_use_case.execute(msg.taskCompletion)
+                    await self._broadcast_to_user(user_id, msg)
+
+                case "delete_task_completion":
+                    msg = DeleteTaskCompletionMessage.model_validate(message)
+                    if delete_task_completion_use_case is not None:
+                        await delete_task_completion_use_case.execute(
+                            msg.taskCompletion.id, msg.taskCompletion.version
+                        )
+                    await self._broadcast_to_user(user_id, msg)
+
+                # -------------------------------------------------------------
+                # Room Tasks (Admin Restricted)
+                # -------------------------------------------------------------
+                case "add_task_for_room":
+                    msg = AddTaskForRoomMessage.model_validate(message)
+                    member_ids = (
+                        await validate_room_admin_and_get_members_use_case.execute(
+                            msg.taskRoomId, user_id
+                        )
+                        if validate_room_admin_and_get_members_use_case
+                        else await self._get_room_members(msg.taskRoomId)
+                    )
+                    if add_task_for_room_use_case is not None and isinstance(
+                        msg.task, TaskForRoomDto
+                    ):
+                        await add_task_for_room_use_case.execute(msg.task)
+                    await self._broadcast_to_members(member_ids, msg)
+
+                case "update_task_for_room":
+                    msg = UpdateTaskForRoomMessage.model_validate(message)
+                    member_ids = (
+                        await validate_room_admin_and_get_members_use_case.execute(
+                            msg.taskRoomId, user_id
+                        )
+                        if validate_room_admin_and_get_members_use_case
+                        else await self._get_room_members(msg.taskRoomId)
+                    )
+                    if update_task_for_room_use_case is not None and isinstance(
+                        msg.task, TaskForRoomDto
+                    ):
+                        await update_task_for_room_use_case.execute(msg.task)
+                    await self._broadcast_to_members(member_ids, msg)
+
+                case "delete_task_for_room":
+                    msg = DeleteTaskForRoomMessage.model_validate(message)
+                    member_ids = (
+                        await validate_room_admin_and_get_members_use_case.execute(
+                            msg.taskRoomId, user_id
+                        )
+                        if validate_room_admin_and_get_members_use_case
+                        else await self._get_room_members(msg.taskRoomId)
+                    )
+                    if delete_task_for_room_use_case is not None:
+                        await delete_task_for_room_use_case.execute(
+                            msg.task.id, msg.task.version
+                        )
+                    await self._broadcast_to_members(member_ids, msg)
+
+                # -------------------------------------------------------------
+                # Room Task Completions
+                # -------------------------------------------------------------
+                case "add_task_completion_for_room" | "add_task_completion":
+                    msg = AddTaskCompletionForRoomMessage.model_validate(message)
+                    member_ids = await self._get_room_members(msg.taskRoomId)
+                    if add_task_completion_for_room_use_case is not None:
+                        await add_task_completion_for_room_use_case.execute(
+                            msg.taskCompletion
+                        )
+                    await self._broadcast_to_members(member_ids, msg)
+
+                case (
+                    "delete_task_completion_for_room"
+                    | "delete_task_completion"
+                    | "remove_task_completion"
+                ):
+                    msg = DeleteTaskCompletionForRoomMessage.model_validate(message)
+                    member_ids = await self._get_room_members(msg.taskRoomId)
+                    if delete_task_completion_for_room_use_case is not None:
+                        await delete_task_completion_for_room_use_case.execute(
+                            msg.taskCompletion.id, msg.taskCompletion.version
+                        )
+                    await self._broadcast_to_members(member_ids, msg)
+
+                # -------------------------------------------------------------
+                # Room Task Assignments & Unassignments
+                # -------------------------------------------------------------
+                case "assign_task":
+                    msg = AssignTaskMessage.model_validate(message)
+                    member_ids = await self._get_room_members(msg.taskRoomId)
+                    if assign_user_to_task_use_case is not None:
+                        await assign_user_to_task_use_case.execute(msg.assignment)
+                    await self._broadcast_to_members(member_ids, msg)
+
+                case "unassign_task":
+                    msg = UnassignTaskMessage.model_validate(message)
+                    member_ids = await self._get_room_members(msg.taskRoomId)
+                    if remove_task_assignment_use_case is not None:
+                        await remove_task_assignment_use_case.execute(
+                            msg.roomId, msg.taskForRoomId, msg.assigneeId
+                        )
+                    await self._broadcast_to_members(member_ids, msg)
+
+                # -------------------------------------------------------------
+                # Room Membership Events (Join / Add / Remove)
+                # -------------------------------------------------------------
+                case "join_member" | "add_member_to_room":
+                    msg = (
+                        JoinMemberMessage.model_validate(message)
+                        if message_type == "join_member"
+                        else AddMemberToRoomMessage.model_validate(message)
+                    )
+                    member_ids = await self._get_room_members(msg.taskRoomId)
+                    if add_task_room_member_use_case is not None:
+                        await add_task_room_member_use_case.execute(msg.member)
+                    await self._broadcast_to_members(member_ids, msg)
+
+                case "remove_member" | "remove_member_from_room":
+                    msg = (
+                        RemoveMemberMessage.model_validate(message)
+                        if message_type == "remove_member"
+                        else RemoveMemberFromRoomMessage.model_validate(message)
+                    )
+                    member_ids = (
+                        await validate_room_admin_and_get_members_use_case.execute(
+                            msg.taskRoomId, user_id
+                        )
+                        if validate_room_admin_and_get_members_use_case
+                        else await self._get_room_members(msg.taskRoomId)
+                    )
+                    if remove_task_room_member_use_case is not None:
+                        await remove_task_room_member_use_case.execute(
+                            msg.member.memberId,
+                            msg.member.taskRoomId,
+                            msg.member.version,
+                        )
+                    await self._broadcast_to_members(member_ids, msg)
+
+                # -------------------------------------------------------------
+                # Room Settings
+                # -------------------------------------------------------------
+                case "update_room":
+                    msg = UpdateRoomMessage.model_validate(message)
+                    member_ids = (
+                        await validate_room_admin_and_get_members_use_case.execute(
+                            msg.taskRoomId, user_id
+                        )
+                        if validate_room_admin_and_get_members_use_case
+                        else await self._get_room_members(msg.taskRoomId)
+                    )
+                    if update_task_room_use_case is not None:
+                        await update_task_room_use_case.execute(msg.room)
+                    await self._broadcast_to_members(member_ids, msg)
+
+                # -------------------------------------------------------------
+                # System Messages
+                # -------------------------------------------------------------
+                case "ping":
+                    await websocket.send_json(PongMessage().model_dump(mode="json"))
+
+                case _:
+                    pass
 
         except (StaleVersionException, UseCaseException, ValidationError) as e:
             print(f"WebSocket message error for {message_type}: {e}")
-            await websocket.send_json(ErrorMessage(error=str(e)).model_dump(mode="json"))
+            await websocket.send_json(
+                ErrorMessage(error=str(e)).model_dump(mode="json")
+            )
+
+
 connection_repo_impl = ConnectionRepoImpl()
-
-

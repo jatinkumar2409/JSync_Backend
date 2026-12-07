@@ -1,0 +1,59 @@
+from datetime import datetime
+
+from data.helpers.exceptions import RepoException, StaleVersionException, UseCaseException
+from data.models.task_for_room_model import TaskForRoom
+from data.schemas.task_for_room_schema import TaskForRoomDto
+from domain.repos.tasks.TaskForRoomRepo import TaskForRoomRepo
+
+
+class AddTaskForRoomUseCase:
+    def __init__(self, repo: TaskForRoomRepo):
+        self.repo = repo
+
+    async def execute(self, task_dto: TaskForRoomDto):
+        try:
+            due_at_dt = (
+                datetime.fromtimestamp(task_dto.dueAt / 1000)
+                if task_dto.dueAt
+                else None
+            )
+            expiry_dt = (
+                datetime.fromtimestamp(task_dto.expiryTime / 1000)
+                if task_dto.expiryTime
+                else None
+            )
+            belongs_dt = (
+                datetime.fromtimestamp(task_dto.belongsToDate / 1000)
+                if task_dto.belongsToDate
+                else datetime.utcnow()
+            )
+            updated_dt = (
+                datetime.fromtimestamp(task_dto.updatedAt / 1000)
+                if task_dto.updatedAt
+                else datetime.utcnow()
+            )
+
+            task_for_room = TaskForRoom(
+                id=task_dto.id,
+                room_id=task_dto.roomId,
+                task_name=task_dto.taskName,
+                context=task_dto.context,
+                created_by=task_dto.createdBy,
+                due_at=due_at_dt,
+                type=task_dto.type,
+                priority=task_dto.priority,
+                has_done=task_dto.hasDone,
+                tags=task_dto.tags,
+                updated_at=updated_dt,
+                version=task_dto.version,
+                belongs_to_date=belongs_dt,
+                expiry_time=expiry_dt,
+                is_deleted=task_dto.isDeleted,
+            )
+            await self.repo.save_task_for_room(task_for_room)
+        except StaleVersionException:
+            raise
+        except RepoException as e:
+            raise UseCaseException(str(e))
+        except Exception as e:
+            raise UseCaseException(str(e))

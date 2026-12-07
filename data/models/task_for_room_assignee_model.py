@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, ForeignKey, String
+from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, String
 
-from data.helpers.db import Base
+from data.helpers.db import Base, sync_seq
 
 
 class TaskForRoomAssignee(Base):
@@ -31,4 +31,12 @@ class TaskForRoomAssignee(Base):
         DateTime,
         nullable=False,
         default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+    )
+    version = Column(BigInteger, nullable=False, default=1)
+    seq = Column(
+        BigInteger,
+        sync_seq,
+        server_default=sync_seq.next_value(),
+        nullable=False,
+        index=True,
     )

@@ -1,9 +1,10 @@
+import os
 import ssl
 
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.orm import sessionmaker,declarative_base
 from dotenv import load_dotenv
-import os
+from sqlalchemy import Sequence
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.orm import declarative_base, sessionmaker
 
 load_dotenv()
 ssl_context = ssl.create_default_context()
@@ -15,9 +16,11 @@ engine = create_async_engine(
     pool_pre_ping=True,
 )
 AsyncSessionLocal = sessionmaker(
-    bind=engine , class_= AsyncSession , expire_on_commit=False
+    bind=engine, class_=AsyncSession, expire_on_commit=False
 )
 Base = declarative_base()
+sync_seq = Sequence("global_sync_seq", metadata=Base.metadata)
+
 
 async def getdb():
     async with AsyncSessionLocal() as session:

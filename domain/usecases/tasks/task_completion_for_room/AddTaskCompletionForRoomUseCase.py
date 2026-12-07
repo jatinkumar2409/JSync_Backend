@@ -18,6 +18,7 @@ class AddTaskCompletionForRoomUseCase:
                 completion_date=datetime.fromtimestamp(
                     task_completion_dto.completionDate / 1000
                 ),
+                completed_by=task_completion_dto.completedBy,
                 version=task_completion_dto.version,
             )
             await self.repo.save_task_completion_for_room(task_completion)

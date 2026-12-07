@@ -126,3 +126,19 @@ class TaskRepositoryImpl(TaskRepository):
                 await db.rollback()
                 logger.exception("Failed to delete task")
                 raise RepoException(str(e))
+
+    async def load_personal_tasks_after_seq(self, user_id: str, after_seq: int):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(Task)
+                    .where(
+                        Task.user_id == user_id,
+                        Task.seq > after_seq,
+                    )
+                    .order_by(Task.seq.asc())
+                )
+                return result.scalars().all()
+            except SQLAlchemyError as e:
+                logger.exception("Failed to load tasks after seq")
+                raise RepoException(str(e))

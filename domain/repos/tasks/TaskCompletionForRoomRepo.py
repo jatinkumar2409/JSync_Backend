@@ -22,3 +22,9 @@ class TaskCompletionForRoomRepo(ABC):
         self, start_of_day: int, end_of_day: int, room_id: str
     ):
         pass
+
+    @abstractmethod
+    async def load_task_completions_for_rooms_after_seq(
+        self, room_ids: list[str], after_seq: int
+    ):
+        pass

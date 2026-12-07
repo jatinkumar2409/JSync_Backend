@@ -1,5 +1,7 @@
-from data.helpers.db import Base
 from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey
+
+from data.helpers.db import Base, sync_seq
+
 
 class TaskRoomMember(Base):
     __tablename__ = "task_room_members"
@@ -8,4 +10,10 @@ class TaskRoomMember(Base):
     isAdmin = Column(Boolean, nullable=False, default=False)
     version = Column(BigInteger, nullable=False, default=1)
     removedOn = Column(DateTime, nullable=True)
-    
+    seq = Column(
+        BigInteger,
+        sync_seq,
+        server_default=sync_seq.next_value(),
+        nullable=False,
+        index=True,
+    )

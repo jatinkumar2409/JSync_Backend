@@ -1,8 +1,8 @@
 from abc import ABC, abstractmethod
 
+from data.models.task_for_room_assignee_model import TaskForRoomAssignee
 from data.models.task_room_member_model import TaskRoomMember
 from data.models.task_room_model import TaskRoom
-from data.models.task_for_room_assignee_model import TaskForRoomAssignee
 
 
 class TaskRoomRepo(ABC):
@@ -47,6 +47,29 @@ class TaskRoomRepo(ABC):
         pass
 
     @abstractmethod
+    async def is_user_member(self, room_id: str, user_id: str) -> bool:
+        pass
+
+    @abstractmethod
     async def get_room_member_ids(self, room_id: str):
         pass
 
+    @abstractmethod
+    async def get_user_active_room_ids(self, user_id: str):
+        pass
+
+    @abstractmethod
+    async def load_rooms_after_seq(self, room_ids: list[str], after_seq: int):
+        pass
+
+    @abstractmethod
+    async def load_room_members_after_seq(
+        self, room_ids: list[str], after_seq: int
+    ):
+        pass
+
+    @abstractmethod
+    async def load_task_assignments_after_seq(
+        self, room_ids: list[str], after_seq: int
+    ):
+        pass

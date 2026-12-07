@@ -117,3 +117,23 @@ class TaskCompletionRepoImpl(TaskCompletionRepo):
                 return result.scalars().all()
             except SQLAlchemyError as e:
                 raise RepoException(str(e))
+
+    async def load_personal_task_completions_after_seq(
+        self, user_id: str, after_seq: int
+    ):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskCompletion)
+                    .join(Task, TaskCompletion.task_id == Task.id)
+                    .where(
+                        and_(
+                            Task.user_id == user_id,
+                            TaskCompletion.seq > after_seq,
+                        )
+                    )
+                    .order_by(TaskCompletion.seq.asc())
+                )
+                return result.scalars().all()
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))

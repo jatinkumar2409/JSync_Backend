@@ -7,3 +7,5 @@ class TaskForRoomAssigneeDto(BaseModel):
     assigneeId: str
     assignerId: str
     assignedAt: int
+    version: int = 1
+    seq: int = 0

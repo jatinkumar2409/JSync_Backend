@@ -1,0 +1,24 @@
+from pydantic import BaseModel
+
+from data.schemas.task_completion_for_room_schema import TaskCompletionForRoomDto
+from data.schemas.task_completion_schema import TaskCompletionDto
+from data.schemas.task_for_room_assignee_schema import TaskForRoomAssigneeDto
+from data.schemas.task_for_room_schema import TaskForRoomDto
+from data.schemas.task_room_member_schema import TaskRoomMemberDto
+from data.schemas.task_room_schema import TaskRoomDto
+from data.schemas.task_schema import TaskDTO
+
+
+class PersonalSyncDataDto(BaseModel):
+    tasks: list[TaskDTO]
+    taskCompletions: list[TaskCompletionDto]
+    maxSeq: int = 0
+
+
+class RoomSyncDataDto(BaseModel):
+    rooms: list[TaskRoomDto]
+    tasksForRoom: list[TaskForRoomDto]
+    taskCompletionsForRoom: list[TaskCompletionForRoomDto]
+    roomMembers: list[TaskRoomMemberDto]
+    taskAssignments: list[TaskForRoomAssigneeDto]
+    maxSeq: int = 0
