@@ -10,6 +10,7 @@ from data.helpers.exceptions import RepoException, StaleTaskRoom, StaleTaskRoomM
 from data.models.task_for_room_assignee_model import TaskForRoomAssignee
 from data.models.task_room_member_model import TaskRoomMember
 from data.models.task_room_model import TaskRoom
+from data.models.task_room_settings_model import TaskRoomSettings
 from domain.repos.tasks.TaskRoomRepo import TaskRoomRepo
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,7 @@ class TaskRoomRepoImpl(TaskRoomRepo):
                         )
                     )
                 db.add(task_room)
+                await db.flush()
                 db.add(
                     TaskRoomMember(
                         member_id=task_room.creator_id,
@@ -56,6 +58,14 @@ class TaskRoomRepoImpl(TaskRoomRepo):
                         isAdmin=True,
                         version=1,
                         removedOn=None,
+                    )
+                )
+                db.add(
+                    TaskRoomSettings(
+                        task_room_id=task_room.id,
+                        allow_members_to_create_tasks=False,
+                        allow_members_to_assign_tasks=False,
+                        version=1,
                     )
                 )
                 await db.commit()
@@ -501,5 +511,61 @@ class TaskRoomRepoImpl(TaskRoomRepo):
                 return result.scalars().all()
             except Exception as e:
                 logger.exception("Failed to load task assignments after seq")
+                raise RepoException(str(e))
+
+    async def get_room_members(self, room_id: str):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskRoomMember).where(
+                        TaskRoomMember.task_room_id == room_id,
+                        TaskRoomMember.removedOn.is_(None),
+                    )
+                )
+                return result.scalars().all()
+            except Exception as e:
+                logger.exception("Failed to get room members")
+                raise RepoException(str(e))
+
+    async def get_task_assignments(self, room_id: str):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskForRoomAssignee).where(
+                        TaskForRoomAssignee.room_id == room_id
+                    )
+                )
+                return result.scalars().all()
+            except Exception as e:
+                logger.exception("Failed to get task assignments")
+                raise RepoException(str(e))
+
+    async def get_room_settings(self, room_id: str):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskRoomSettings).where(
+                        TaskRoomSettings.task_room_id == room_id
+                    )
+                )
+                return result.scalar_one_or_none()
+            except Exception as e:
+                logger.exception("Failed to get room settings")
+                raise RepoException(str(e))
+
+    async def get_room_settings_map(self, room_ids: list[str]):
+        if not room_ids:
+            return {}
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskRoomSettings).where(
+                        TaskRoomSettings.task_room_id.in_(room_ids)
+                    )
+                )
+                settings_list = result.scalars().all()
+                return {s.task_room_id: s for s in settings_list}
+            except Exception as e:
+                logger.exception("Failed to get room settings map")
                 raise RepoException(str(e))
 

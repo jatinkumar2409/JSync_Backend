@@ -91,13 +91,11 @@ async def add_task(
     request: Request,
     task_dto: TaskDTO,
     usecase: AddTaskUseCase = Depends(add_task_use_case),
-    conn_repo: ConnectionRepository = Depends(get_task_connection_repo),
 ):
     try:
         token = request.headers.get("Authorization")
         payload = verify_token(token_with_scheme=token, token_type="access")
         await usecase.execute(task_dto)
-        await conn_repo.broadcast_to_user(payload["id"], TaskMessage(task=task_dto))
         return {"success": True}
     except StaleTask as e:
         raise HTTPException(
@@ -136,15 +134,11 @@ async def update_task(
     request: Request,
     task_dto: TaskDTO,
     usecase: UpdateTaskUseCase = Depends(update_task_use_case),
-    conn_repo: ConnectionRepository = Depends(get_task_connection_repo),
 ):
     try:
         token = request.headers.get("Authorization")
         payload = verify_token(token_with_scheme=token, token_type="access")
         await usecase.execute(task_dto)
-        await conn_repo.broadcast_to_user(
-            payload["id"], UpdateTaskMessage(task=task_dto)
-        )
         return {"success": True}
     except TokenExpiredException as e:
         raise HTTPException(status_code=401, detail=str(e))
@@ -163,25 +157,11 @@ async def delete_task(
     task_id: str,
     version: int,
     usecase: DeleteTaskUseCase = Depends(delete_task_use_case),
-    conn_repo: ConnectionRepository = Depends(get_task_connection_repo),
 ):
     try:
         token = request.headers.get("Authorization")
         payload = verify_token(token_with_scheme=token, token_type="access")
-        await usecase.execute(task_id, version)
-        task_dto = TaskDTO(
-            id=task_id,
-            taskName="",
-            userId=payload["id"],
-            type=0,
-            priority=0,
-            tags="",
-            version=version,
-            isDeleted=True,
-        )
-        await conn_repo.broadcast_to_user(
-            payload["id"], DeleteTaskMessage(task=task_dto)
-        )
+        await usecase.execute(payload["id"], task_id, version)
         return {"success": True}
     except TokenExpiredException as e:
         raise HTTPException(status_code=401, detail=str(e))

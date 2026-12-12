@@ -13,7 +13,7 @@ class TaskCompletionForRoomRepo(ABC):
 
     @abstractmethod
     async def delete_task_completion_for_room(
-        self, task_completion_id: str, expected_version: int
+        self, task_id: str, expected_version: int
     ):
         pass
 
@@ -27,4 +27,8 @@ class TaskCompletionForRoomRepo(ABC):
     async def load_task_completions_for_rooms_after_seq(
         self, room_ids: list[str], after_seq: int
     ):
+        pass
+
+    @abstractmethod
+    async def get_task_completions_for_room(self, room_id: str):
         pass

@@ -1,4 +1,4 @@
-from typing import Annotated, Literal, Union
+from typing import Annotated, Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
@@ -9,6 +9,7 @@ from data.schemas.task_for_room_schema import TaskForRoomDto
 from data.schemas.task_room_member_schema import TaskRoomMemberDto
 from data.schemas.task_room_schema import TaskRoomDto
 from data.schemas.task_schema import TaskDTO
+from data.schemas.user_schema import User_Schema
 
 
 class TaskMessage(BaseModel):
@@ -40,18 +41,21 @@ class AddTaskForRoomMessage(BaseModel):
     type: Literal["add_task_for_room"] = "add_task_for_room"
     taskRoomId: str
     task: Union[TaskForRoomDto, TaskDTO]
+    excludeIds: Optional[list[str]] = None
 
 
 class UpdateTaskForRoomMessage(BaseModel):
     type: Literal["update_task_for_room"] = "update_task_for_room"
     taskRoomId: str
     task: Union[TaskForRoomDto, TaskDTO]
+    excludeIds: Optional[list[str]] = None
 
 
 class DeleteTaskForRoomMessage(BaseModel):
     type: Literal["delete_task_for_room"] = "delete_task_for_room"
     taskRoomId: str
     task: Union[TaskForRoomDto, TaskDTO]
+    excludeIds: Optional[list[str]] = None
 
 
 class AddTaskCompletionForRoomMessage(BaseModel):
@@ -60,6 +64,7 @@ class AddTaskCompletionForRoomMessage(BaseModel):
     )
     taskRoomId: str
     taskCompletion: TaskCompletionForRoomDto
+    excludeIds: Optional[list[str]] = None
 
 
 class DeleteTaskCompletionForRoomMessage(BaseModel):
@@ -70,12 +75,14 @@ class DeleteTaskCompletionForRoomMessage(BaseModel):
     ] = "delete_task_completion_for_room"
     taskRoomId: str
     taskCompletion: TaskCompletionForRoomDto
+    excludeIds: Optional[list[str]] = None
 
 
 class AssignTaskMessage(BaseModel):
     type: Literal["assign_task"] = "assign_task"
     taskRoomId: str
     assignment: TaskForRoomAssigneeDto
+    excludeIds: Optional[list[str]] = None
 
 
 class UnassignTaskMessage(BaseModel):
@@ -84,36 +91,44 @@ class UnassignTaskMessage(BaseModel):
     roomId: str
     taskForRoomId: str
     assigneeId: str
+    excludeIds: Optional[list[str]] = None
 
 
 class JoinMemberMessage(BaseModel):
     type: Literal["join_member", "add_member_to_room"] = "join_member"
     taskRoomId: str
     member: TaskRoomMemberDto
+    user: Optional[User_Schema] = None
+    excludeIds: Optional[list[str]] = None
 
 
 class RemoveMemberMessage(BaseModel):
     type: Literal["remove_member", "remove_member_from_room"] = "remove_member"
     taskRoomId: str
     member: TaskRoomMemberDto
+    excludeIds: Optional[list[str]] = None
 
 
 class AddMemberToRoomMessage(BaseModel):
     type: Literal["add_member_to_room"] = "add_member_to_room"
     taskRoomId: str
     member: TaskRoomMemberDto
+    user: Optional[User_Schema] = None
+    excludeIds: Optional[list[str]] = None
 
 
 class RemoveMemberFromRoomMessage(BaseModel):
     type: Literal["remove_member_from_room"] = "remove_member_from_room"
     taskRoomId: str
     member: TaskRoomMemberDto
+    excludeIds: Optional[list[str]] = None
 
 
 class UpdateRoomMessage(BaseModel):
     type: Literal["update_room"] = "update_room"
     taskRoomId: str
     room: TaskRoomDto
+    excludeIds: Optional[list[str]] = None
 
 
 class ErrorMessage(BaseModel):

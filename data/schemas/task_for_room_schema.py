@@ -19,7 +19,6 @@ class TaskForRoomDto(BaseModel):
     belongsToDate: int = 0
     expiryTime: Optional[int] = None
     isDeleted: bool = False
-    seq: int = 0
 
     @classmethod
     def from_model(cls, task):
@@ -45,5 +44,4 @@ class TaskForRoomDto(BaseModel):
             if task.expiry_time
             else None,
             isDeleted=task.is_deleted,
-            seq=task.seq or 0,
         )

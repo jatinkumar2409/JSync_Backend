@@ -31,7 +31,7 @@ class TaskCompletionForRoomRepoImpl(TaskCompletionForRoomRepo):
                 if task_completion.version != 1:
                     existing_completion = await db.execute(
                         select(TaskCompletionForRoom).where(
-                            TaskCompletionForRoom.id == task_completion.id
+                            TaskCompletionForRoom.task_id == task_completion.task_id
                         )
                     )
                     raise StaleTaskCompletionForRoom(
@@ -50,7 +50,7 @@ class TaskCompletionForRoomRepoImpl(TaskCompletionForRoomRepo):
                 await db.rollback()
                 existing_completion = await db.execute(
                     select(TaskCompletionForRoom).where(
-                        TaskCompletionForRoom.id == task_completion.id
+                        TaskCompletionForRoom.task_id == task_completion.task_id
                     )
                 )
                 existing_completion_data = _task_completion_for_room_data(
@@ -66,14 +66,14 @@ class TaskCompletionForRoomRepoImpl(TaskCompletionForRoomRepo):
                 raise RepoException(str(e))
 
     async def delete_task_completion_for_room(
-        self, task_completion_id: str, expected_version: int
+        self, task_id: str, expected_version: int
     ):
         async with AsyncSessionLocal() as db:
             try:
                 dl_query = (
                     update(TaskCompletionForRoom)
                     .where(
-                        TaskCompletionForRoom.id == task_completion_id,
+                        TaskCompletionForRoom.task_id == task_id,
                         TaskCompletionForRoom.version == expected_version - 1,
                     )
                     .values(is_deleted=True, version=expected_version)
@@ -83,7 +83,7 @@ class TaskCompletionForRoomRepoImpl(TaskCompletionForRoomRepo):
                     await db.rollback()
                     existing_completion = await db.execute(
                         select(TaskCompletionForRoom).where(
-                            TaskCompletionForRoom.id == task_completion_id
+                            TaskCompletionForRoom.task_id == task_id
                         )
                     )
                     raise StaleTaskCompletionForRoom(
@@ -140,6 +140,23 @@ class TaskCompletionForRoomRepoImpl(TaskCompletionForRoomRepo):
                         )
                     )
                     .order_by(TaskCompletionForRoom.seq.asc())
+                )
+                return result.scalars().all()
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))
+
+    async def get_task_completions_for_room(self, room_id: str):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskCompletionForRoom)
+                    .join(TaskForRoom, TaskCompletionForRoom.task_id == TaskForRoom.id)
+                    .where(
+                        and_(
+                            TaskForRoom.room_id == room_id,
+                            TaskCompletionForRoom.is_deleted.is_(False),
+                        )
+                    )
                 )
                 return result.scalars().all()
             except SQLAlchemyError as e:

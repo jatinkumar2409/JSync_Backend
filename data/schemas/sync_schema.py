@@ -4,8 +4,7 @@ from data.schemas.task_completion_for_room_schema import TaskCompletionForRoomDt
 from data.schemas.task_completion_schema import TaskCompletionDto
 from data.schemas.task_for_room_assignee_schema import TaskForRoomAssigneeDto
 from data.schemas.task_for_room_schema import TaskForRoomDto
-from data.schemas.task_room_member_schema import TaskRoomMemberDto
-from data.schemas.task_room_schema import TaskRoomDto
+from data.schemas.task_room_schema import RoomMemberWithUserInfo, TaskRoomDto
 from data.schemas.task_schema import TaskDTO
 
 
@@ -19,6 +18,6 @@ class RoomSyncDataDto(BaseModel):
     rooms: list[TaskRoomDto]
     tasksForRoom: list[TaskForRoomDto]
     taskCompletionsForRoom: list[TaskCompletionForRoomDto]
-    roomMembers: list[TaskRoomMemberDto]
+    roomMembers: list[RoomMemberWithUserInfo]
     taskAssignments: list[TaskForRoomAssigneeDto]
     maxSeq: int = 0

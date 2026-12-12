@@ -8,8 +8,9 @@ from data.helpers.db import Base, sync_seq
 
 class TaskCompletionForRoom(Base):
     __tablename__ = "task_completions_for_room"
-    id = Column(String, primary_key=True, nullable=False, index=True)
-    task_id = Column(ForeignKey("tasks_for_room.id"), nullable=False, index=True)
+    task_id = Column(
+        ForeignKey("tasks_for_room.id"), primary_key=True, nullable=False, index=True
+    )
     completion_date = Column(
         DateTime, default=datetime.utcnow, nullable=False, index=True
     )

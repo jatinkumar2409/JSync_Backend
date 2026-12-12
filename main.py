@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from presentation.routes.auth.auth_routes import auth_router
 from presentation.routes.generic.generic_routes import gen_router
 from presentation.routes.tasks.ask_ai_routes import ask_ai_router
-from presentation.routes.tasks.sync_routes import sync_router
+from presentation.routes.sync.sync_routes import sync_router
 from presentation.routes.tasks.task_completion_routes import task_completion_router
 from presentation.routes.tasks.task_routes import task_router
 from presentation.routes.tasks_for_room.task_completion_for_room_routes import task_completion_for_room_router

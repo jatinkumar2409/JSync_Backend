@@ -33,3 +33,25 @@ class AuthRepositoryImpl(AuthRepository):
             except SQLAlchemyError as e:
                 await db.rollback()
                 raise RepoException(str(e))
+
+    async def get_user_by_id(self, user_id: str):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(User).where(User.id == user_id)
+                )
+                return result.scalar_one_or_none()
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))
+
+    async def get_users_by_ids(self, user_ids: list[str]):
+        if not user_ids:
+            return []
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(User).where(User.id.in_(user_ids))
+                )
+                return result.scalars().all()
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))

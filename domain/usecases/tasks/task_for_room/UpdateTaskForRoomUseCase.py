@@ -3,12 +3,19 @@ from datetime import datetime
 from data.helpers.exceptions import RepoException, StaleVersionException, UseCaseException
 from data.models.task_for_room_model import TaskForRoom
 from data.schemas.task_for_room_schema import TaskForRoomDto
+from data.schemas.websocket_message import UpdateTaskForRoomMessage
+from domain.repos.tasks.ConnectionRepository import ConnectionRepository
 from domain.repos.tasks.TaskForRoomRepo import TaskForRoomRepo
 
 
 class UpdateTaskForRoomUseCase:
-    def __init__(self, repo: TaskForRoomRepo):
+    def __init__(
+        self,
+        repo: TaskForRoomRepo,
+        conn_repo: ConnectionRepository,
+    ):
         self.repo = repo
+        self.conn_repo = conn_repo
 
     async def execute(self, task_dto: TaskForRoomDto):
         try:
@@ -46,6 +53,12 @@ class UpdateTaskForRoomUseCase:
                 is_deleted=task_dto.isDeleted,
             )
             await self.repo.update_task_for_room(task_for_room)
+            await self.conn_repo.broadcast_to_room(
+                task_dto.roomId,
+                UpdateTaskForRoomMessage(
+                    taskRoomId=task_dto.roomId, task=task_dto
+                ),
+            )
         except StaleVersionException:
             raise
         except RepoException as e:

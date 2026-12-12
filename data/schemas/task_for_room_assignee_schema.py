@@ -8,4 +8,3 @@ class TaskForRoomAssigneeDto(BaseModel):
     assignerId: str
     assignedAt: int
     version: int = 1
-    seq: int = 0

@@ -195,3 +195,13 @@ class TaskForRoomRepoImpl(TaskForRoomRepo):
                 return result.scalars().all()
             except SQLAlchemyError as e:
                 raise RepoException(str(e))
+
+    async def get_room_id_for_task(self, task_id: str):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskForRoom.room_id).where(TaskForRoom.id == task_id)
+                )
+                return result.scalar_one_or_none()
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))

@@ -34,3 +34,7 @@ class TaskForRoomRepo(ABC):
         self, room_ids: list[str], after_seq: int
     ):
         pass
+
+    @abstractmethod
+    async def get_room_id_for_task(self, task_id: str):
+        pass

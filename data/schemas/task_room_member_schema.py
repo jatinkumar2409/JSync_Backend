@@ -9,4 +9,3 @@ class TaskRoomMemberDto(BaseModel):
     isAdmin: bool = False
     version: int
     removedOn: Optional[int] = None
-    seq: int = 0

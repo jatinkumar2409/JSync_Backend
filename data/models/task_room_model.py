@@ -7,7 +7,7 @@ from data.helpers.db import Base, sync_seq
 
 class TaskRoom(Base):
     __tablename__ = "task_rooms"
-    id = Column(String, primary_key=True, index=True)
+    id = Column(String, primary_key=True, nullable=False, unique=True, index=True)
     creator_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     title = Column(String, nullable=False)
     password = Column(String, nullable=False)

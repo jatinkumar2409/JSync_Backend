@@ -9,12 +9,16 @@ from data.helpers.db import Base, sync_seq
 class User(Base):
     __tablename__ = "users"
     id = Column(
-        String, primary_key=True, index=True, default=lambda: str(uuid.uuid4())
+        String,
+        primary_key=True,
+        nullable=False,
+        unique=True,
+        index=True,
+        default=lambda: str(uuid.uuid4()),
     )
     name = Column(String, nullable=False)
     email = Column(String, nullable=False, unique=True)
     password = Column(String, nullable=False)
-    fcm_token = Column(String, nullable=True)
     profile = Column(String)
     version = Column(BigInteger, nullable=False, default=1)
     seq = Column(

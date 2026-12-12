@@ -1,15 +1,14 @@
 from datetime import datetime
 from typing import Any, Dict, Optional
 
-from sqlalchemy import update, select, and_
+from sqlalchemy import and_, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from data.helpers.db import AsyncSessionLocal
 from data.helpers.exceptions import RepoException, StaleTaskCompletion
 from data.models.task_completion_model import TaskCompletion
 from data.models.task_model import Task
 from domain.repos.tasks.TaskCompletionRepo import TaskCompletionRepo
-
-from data.helpers.db import AsyncSessionLocal  # 👈 import sessionmaker
 
 
 def _task_completion_data(
@@ -30,7 +29,7 @@ class TaskCompletionRepoImpl(TaskCompletionRepo):
                 if task_completion.version != 1:
                     existing_completion = await db.execute(
                         select(TaskCompletion).where(
-                            TaskCompletion.id == task_completion.id
+                            TaskCompletion.task_id == task_completion.task_id
                         )
                     )
                     raise StaleTaskCompletion(
@@ -49,7 +48,7 @@ class TaskCompletionRepoImpl(TaskCompletionRepo):
                 await db.rollback()
                 existing_completion = await db.execute(
                     select(TaskCompletion).where(
-                        TaskCompletion.id == task_completion.id
+                        TaskCompletion.task_id == task_completion.task_id
                     )
                 )
                 existing_completion_data = _task_completion_data(
@@ -64,13 +63,13 @@ class TaskCompletionRepoImpl(TaskCompletionRepo):
                 await db.rollback()
                 raise RepoException(str(e))
 
-    async def delete_task_completion(self, task_completion_id: str, expected_version: int):
+    async def delete_task_completion(self, task_id: str, expected_version: int):
         async with AsyncSessionLocal() as db:
             try:
                 dl_query = (
                     update(TaskCompletion)
                     .where(
-                        TaskCompletion.id == task_completion_id,
+                        TaskCompletion.task_id == task_id,
                         TaskCompletion.version == expected_version - 1,
                     )
                     .values(is_deleted=True, version=expected_version)
@@ -80,7 +79,7 @@ class TaskCompletionRepoImpl(TaskCompletionRepo):
                     await db.rollback()
                     existing_completion = await db.execute(
                         select(TaskCompletion).where(
-                            TaskCompletion.id == task_completion_id
+                            TaskCompletion.task_id == task_id
                         )
                     )
                     raise StaleTaskCompletion(
@@ -109,7 +108,7 @@ class TaskCompletionRepoImpl(TaskCompletionRepo):
                             Task.user_id == user_id,
                             TaskCompletion.completion_date >= start,
                             TaskCompletion.completion_date <= end,
-                            TaskCompletion.is_deleted == False
+                            TaskCompletion.is_deleted == False,
                         )
                     )
                     .order_by(TaskCompletion.completion_date.desc())

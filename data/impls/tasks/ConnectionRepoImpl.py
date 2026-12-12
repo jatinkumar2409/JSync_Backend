@@ -1,4 +1,5 @@
 from collections import defaultdict
+from typing import Optional
 
 from fastapi import WebSocket
 from pydantic import BaseModel, ValidationError
@@ -13,7 +14,9 @@ from data.helpers.exceptions import (
 from data.helpers.jwt_auth import verify_token
 from data.models.task_room_member_model import TaskRoomMember
 from data.models.task_room_model import TaskRoom
+from data.models.user_model import User
 from data.schemas.task_for_room_schema import TaskForRoomDto
+from data.schemas.user_schema import User_Schema
 from data.schemas.websocket_message import (
     AddMemberToRoomMessage,
     AddTaskCompletionForRoomMessage,
@@ -123,11 +126,34 @@ class ConnectionRepoImpl(ConnectionRepository):
             member_ids.add(room.creator_id)
             return list(member_ids)
 
+    async def _get_user_schema(self, user_id: str) -> Optional[User_Schema]:
+        async with AsyncSessionLocal() as db:
+            result = await db.execute(select(User).where(User.id == user_id))
+            user = result.scalar_one_or_none()
+            if user is None:
+                return None
+            return User_Schema(
+                id=user.id,
+                name=user.name,
+                email=user.email,
+                profile=user.profile,
+            )
+
     async def _broadcast_to_members(
-        self, member_ids: list[str], message_model: BaseModel
+        self,
+        member_ids: list[str],
+        message_model: BaseModel,
+        exclude_ids: Optional[list[str]] = None,
     ):
+        excluded = set(exclude_ids or [])
+        msg_exclude_ids = getattr(message_model, "excludeIds", None)
+        if msg_exclude_ids:
+            excluded.update(msg_exclude_ids)
+
         payload = message_model.model_dump(mode="json")
         for member_id in member_ids:
+            if member_id in excluded:
+                continue
             for connection in tuple(self.connections.get(member_id, ())):
                 await connection.send_json(payload)
 
@@ -136,9 +162,23 @@ class ConnectionRepoImpl(ConnectionRepository):
         for connection in tuple(self.connections.get(user_id, ())):
             await connection.send_json(payload)
 
-    async def broadcast_to_room(self, room_id: str, message_model: BaseModel):
+    async def broadcast_to_room(
+        self,
+        room_id: str,
+        message_model: BaseModel,
+        exclude_ids: Optional[list[str]] = None,
+    ):
+        if (
+            isinstance(message_model, (JoinMemberMessage, AddMemberToRoomMessage))
+            and message_model.user is None
+        ):
+            message_model.user = await self._get_user_schema(
+                message_model.member.memberId
+            )
         member_ids = await self._get_room_members(room_id)
-        await self._broadcast_to_members(member_ids, message_model)
+        await self._broadcast_to_members(
+            member_ids, message_model, exclude_ids=exclude_ids
+        )
 
     async def broadcast_to_user(self, user_id: str, message_model: BaseModel):
         await self._broadcast_to_user(user_id, message_model)
@@ -216,7 +256,7 @@ class ConnectionRepoImpl(ConnectionRepository):
                     msg = DeleteTaskCompletionMessage.model_validate(message)
                     if delete_task_completion_use_case is not None:
                         await delete_task_completion_use_case.execute(
-                            msg.taskCompletion.id, msg.taskCompletion.version
+                            msg.taskCompletion.taskId, msg.taskCompletion.version
                         )
                     await self._broadcast_to_user(user_id, msg)
 
@@ -289,7 +329,7 @@ class ConnectionRepoImpl(ConnectionRepository):
                     member_ids = await self._get_room_members(msg.taskRoomId)
                     if delete_task_completion_for_room_use_case is not None:
                         await delete_task_completion_for_room_use_case.execute(
-                            msg.taskCompletion.id, msg.taskCompletion.version
+                            msg.taskCompletion.taskId, msg.taskCompletion.version
                         )
                     await self._broadcast_to_members(member_ids, msg)
 
@@ -324,6 +364,8 @@ class ConnectionRepoImpl(ConnectionRepository):
                     member_ids = await self._get_room_members(msg.taskRoomId)
                     if add_task_room_member_use_case is not None:
                         await add_task_room_member_use_case.execute(msg.member)
+                    if msg.user is None:
+                        msg.user = await self._get_user_schema(msg.member.memberId)
                     await self._broadcast_to_members(member_ids, msg)
 
                 case "remove_member" | "remove_member_from_room":

@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from typing import Optional
 
 
 class ConnectionRepository(ABC):
@@ -16,7 +17,9 @@ class ConnectionRepository(ABC):
         pass
 
     @abstractmethod
-    async def broadcast_to_room(self, room_id: str, message_model):
+    async def broadcast_to_room(
+        self, room_id: str, message_model, exclude_ids: Optional[list[str]] = None
+    ):
         pass
 
     @abstractmethod

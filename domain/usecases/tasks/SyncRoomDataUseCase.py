@@ -4,7 +4,9 @@ from data.schemas.task_completion_for_room_schema import TaskCompletionForRoomDt
 from data.schemas.task_for_room_assignee_schema import TaskForRoomAssigneeDto
 from data.schemas.task_for_room_schema import TaskForRoomDto
 from data.schemas.task_room_member_schema import TaskRoomMemberDto
-from data.schemas.task_room_schema import TaskRoomDto
+from data.schemas.task_room_schema import RoomMemberWithUserInfo, TaskRoomDto
+from data.schemas.user_schema import User_Schema
+from domain.repos.auth.AuthRepository import AuthRepository
 from domain.repos.tasks.TaskCompletionForRoomRepo import TaskCompletionForRoomRepo
 from domain.repos.tasks.TaskForRoomRepo import TaskForRoomRepo
 from domain.repos.tasks.TaskRoomRepo import TaskRoomRepo
@@ -16,10 +18,12 @@ class SyncRoomDataUseCase:
         room_repo: TaskRoomRepo,
         task_for_room_repo: TaskForRoomRepo,
         completion_for_room_repo: TaskCompletionForRoomRepo,
+        auth_repo: AuthRepository,
     ):
         self.room_repo = room_repo
         self.task_for_room_repo = task_for_room_repo
         self.completion_for_room_repo = completion_for_room_repo
+        self.auth_repo = auth_repo
 
     async def execute(self, user_id: str, after_seq: int) -> RoomSyncDataDto:
         try:
@@ -52,20 +56,9 @@ class SyncRoomDataUseCase:
                 room_ids, after_seq
             )
 
+            settings_map = await self.room_repo.get_room_settings_map(room_ids)
             rooms_dto = [
-                TaskRoomDto(
-                    id=r.id,
-                    creatorId=r.creator_id,
-                    title=r.title,
-                    password=r.password,
-                    updatedAt=int(r.updated_at.timestamp() * 1000)
-                    if r.updated_at
-                    else 0,
-                    createdAt=int(r.createdAt.timestamp() * 1000) if r.createdAt else 0,
-                    version=r.version,
-                    isDeleted=r.is_deleted,
-                    seq=r.seq or 0,
-                )
+                TaskRoomDto.from_model(r, settings=settings_map.get(r.id))
                 for r in rooms
             ]
             tasks_dto = [TaskForRoomDto.from_model(t) for t in tasks_for_room]
@@ -73,8 +66,15 @@ class SyncRoomDataUseCase:
                 TaskCompletionForRoomDto.from_model(tc)
                 for tc in completions_for_room
             ]
-            members_dto = [
-                TaskRoomMemberDto(
+
+            member_user_ids = list({m.member_id for m in room_members})
+            users = await self.auth_repo.get_users_by_ids(member_user_ids)
+            users_by_id = {u.id: u for u in users}
+
+            members_dto: list[RoomMemberWithUserInfo] = []
+            for m in room_members:
+                user_obj = users_by_id.get(m.member_id)
+                member_dto = TaskRoomMemberDto(
                     memberId=m.member_id,
                     taskRoomId=m.task_room_id,
                     isAdmin=m.isAdmin,
@@ -82,10 +82,19 @@ class SyncRoomDataUseCase:
                     removedOn=int(m.removedOn.timestamp() * 1000)
                     if m.removedOn
                     else None,
-                    seq=m.seq or 0,
                 )
-                for m in room_members
-            ]
+                user_dto = User_Schema(
+                    id=user_obj.id if user_obj else m.member_id,
+                    name=user_obj.name if user_obj else "",
+                    email=user_obj.email if user_obj else "",
+                    profile=user_obj.profile if user_obj else None,
+                )
+                members_dto.append(
+                    RoomMemberWithUserInfo(
+                        room_member_info=member_dto,
+                        user_info=user_dto,
+                    )
+                )
             assignments_dto = [
                 TaskForRoomAssigneeDto(
                     roomId=a.room_id,
@@ -96,7 +105,6 @@ class SyncRoomDataUseCase:
                     if a.assigned_at
                     else 0,
                     version=a.version,
-                    seq=a.seq or 0,
                 )
                 for a in assignments
             ]

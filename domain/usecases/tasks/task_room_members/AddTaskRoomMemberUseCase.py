@@ -1,12 +1,19 @@
 from data.helpers.exceptions import RepoException, StaleVersionException, UseCaseException
 from data.models.task_room_member_model import TaskRoomMember
 from data.schemas.task_room_member_schema import TaskRoomMemberDto
+from data.schemas.websocket_message import AddMemberToRoomMessage
+from domain.repos.tasks.ConnectionRepository import ConnectionRepository
 from domain.repos.tasks.TaskRoomRepo import TaskRoomRepo
 
 
 class AddTaskRoomMemberUseCase:
-    def __init__(self, repo: TaskRoomRepo):
+    def __init__(
+        self,
+        repo: TaskRoomRepo,
+        conn_repo: ConnectionRepository,
+    ):
         self.repo = repo
+        self.conn_repo = conn_repo
 
     async def execute(self, member_dto: TaskRoomMemberDto):
         try:
@@ -18,6 +25,12 @@ class AddTaskRoomMemberUseCase:
                 removedOn=None,
             )
             await self.repo.save_task_room_member(task_room_member)
+            await self.conn_repo.broadcast_to_room(
+                member_dto.taskRoomId,
+                AddMemberToRoomMessage(
+                    taskRoomId=member_dto.taskRoomId, member=member_dto
+                ),
+            )
         except StaleVersionException:
             raise
         except RepoException as e:

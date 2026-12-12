@@ -8,7 +8,7 @@ from data.helpers.db import Base, sync_seq
 
 class Task(Base):
     __tablename__ = "tasks"
-    id = Column(String, primary_key=True, index=True)
+    id = Column(String, primary_key=True, nullable=False, unique=True, index=True)
     task_name = Column(String, nullable=False)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     due_at = Column(DateTime, nullable=True)

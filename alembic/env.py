@@ -14,6 +14,7 @@ from data.models.task_room_member_model import TaskRoomMember
 from data.models.task_for_room_model import TaskForRoom
 from data.models.task_for_room_assignee_model import TaskForRoomAssignee
 from data.models.task_completion_for_room_model import TaskCompletionForRoom
+from data.models.task_room_settings_model import TaskRoomSettings
 from dotenv import load_dotenv
 import os
 

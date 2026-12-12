@@ -8,7 +8,7 @@ from data.helpers.db import Base, sync_seq
 
 class Session(Base):
     __tablename__ = "sessions"
-    id = Column(String, primary_key=True, index=True)
+    id = Column(String, primary_key=True, nullable=False, unique=True, index=True)
     user_id = Column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )

@@ -8,7 +8,7 @@ from data.helpers.db import Base, sync_seq
 
 class TaskForRoom(Base):
     __tablename__ = "tasks_for_room"
-    id = Column(String, primary_key=True, index=True)
+    id = Column(String, primary_key=True, nullable=False, unique=True, index=True)
     room_id = Column(String, ForeignKey("task_rooms.id"), nullable=False)
     task_name = Column(String, nullable=False)
     context = Column(String, nullable=False, default="")

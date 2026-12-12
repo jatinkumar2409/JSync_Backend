@@ -17,7 +17,6 @@ class TaskDTO(BaseModel):
     expiryTime: Optional[int] = None
     isDeleted: bool = False
     version: int = 1
-    seq: int = 0
 
     @classmethod
     def from_model(cls, task):
@@ -41,5 +40,4 @@ class TaskDTO(BaseModel):
             else None,
             isDeleted=task.is_deleted,
             version=task.version,
-            seq=task.seq or 0,
         )

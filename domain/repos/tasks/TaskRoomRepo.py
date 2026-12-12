@@ -73,3 +73,19 @@ class TaskRoomRepo(ABC):
         self, room_ids: list[str], after_seq: int
     ):
         pass
+
+    @abstractmethod
+    async def get_room_members(self, room_id: str):
+        pass
+
+    @abstractmethod
+    async def get_task_assignments(self, room_id: str):
+        pass
+
+    @abstractmethod
+    async def get_room_settings(self, room_id: str):
+        pass
+
+    @abstractmethod
+    async def get_room_settings_map(self, room_ids: list[str]):
+        pass
