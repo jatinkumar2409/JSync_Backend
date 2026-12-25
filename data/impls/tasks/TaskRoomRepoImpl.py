@@ -40,42 +40,39 @@ class TaskRoomRepoImpl(TaskRoomRepo):
     async def save_task_room(self, task_room: TaskRoom):
         async with AsyncSessionLocal() as db:
             try:
-                if task_room.version != 1:
-                    existing_room = await db.execute(
-                        select(TaskRoom).where(TaskRoom.id == task_room.id)
-                    )
-                    raise StaleTaskRoom(
-                        task_room=_task_room_data(
-                            existing_room.scalar_one_or_none()
+                async with db.begin():
+                    if task_room.version != 1:
+                        existing_room = await db.execute(
+                            select(TaskRoom).where(TaskRoom.id == task_room.id)
+                        )
+                        raise StaleTaskRoom(
+                            task_room=_task_room_data(
+                                existing_room.scalar_one_or_none()
+                            )
+                        )
+                    db.add(task_room)
+                    db.add(
+                        TaskRoomMember(
+                            member_id=task_room.creator_id,
+                            task_room_id=task_room.id,
+                            isAdmin=True,
+                            version=1,
+                            removedOn=None,
                         )
                     )
-                db.add(task_room)
-                await db.flush()
-                db.add(
-                    TaskRoomMember(
-                        member_id=task_room.creator_id,
-                        task_room_id=task_room.id,
-                        isAdmin=True,
-                        version=1,
-                        removedOn=None,
+                    db.add(
+                        TaskRoomSettings(
+                            task_room_id=task_room.id,
+                            allow_members_to_create_tasks=False,
+                            allow_members_to_assign_tasks=False,
+                            version=1,
+                        )
                     )
-                )
-                db.add(
-                    TaskRoomSettings(
-                        task_room_id=task_room.id,
-                        allow_members_to_create_tasks=False,
-                        allow_members_to_assign_tasks=False,
-                        version=1,
-                    )
-                )
-                await db.commit()
                 await db.refresh(task_room)
                 return task_room
             except StaleTaskRoom:
-                await db.rollback()
                 raise
             except IntegrityError as e:
-                await db.rollback()
                 existing_room = await db.execute(
                     select(TaskRoom).where(TaskRoom.id == task_room.id)
                 )
@@ -87,7 +84,6 @@ class TaskRoomRepoImpl(TaskRoomRepo):
                 logger.exception("Failed to save task room")
                 raise RepoException(str(e))
             except Exception as e:
-                await db.rollback()
                 logger.exception("Failed to save task room")
                 raise RepoException(str(e))
 

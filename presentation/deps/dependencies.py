@@ -2,20 +2,25 @@ from fastapi import Depends
 
 from data.helpers.db import getdb
 from data.impls.auth.AuthRepositoryImpl import AuthRepositoryImpl
+from data.impls.auth.FcmTokenRepositoryImpl import FcmTokenRepositoryImpl
 from data.impls.auth.TokenRepositoryImpl import TokenRepositoryImpl
 from data.impls.tasks.ConnectionRepoImpl import ConnectionRepoImpl, connection_repo_impl
 from data.impls.tasks.TaskCompletionForRoomRepoImpl import TaskCompletionForRoomRepoImpl
 from data.impls.tasks.TaskCompletionRepoImpl import TaskCompletionRepoImpl
+from data.impls.tasks.TaskForRoomDiscussionMessageRepoImpl import (
+    TaskForRoomDiscussionMessageRepoImpl,
+)
 from data.impls.tasks.TaskForRoomRepoImpl import TaskForRoomRepoImpl
 from data.impls.tasks.TaskRepositoryImpl import TaskRepositoryImpl
 from data.impls.tasks.TaskRoomRepoImpl import TaskRoomRepoImpl
+from domain.usecases.auth.DeleteFcmTokenUseCase import DeleteFcmTokenUseCase
 from domain.usecases.auth.LogUserInUseCase import LogUserInUseCase
 from domain.usecases.auth.RegisterUserUseCase import RegisterUserUseCase
+from domain.usecases.auth.SaveFcmTokenUseCase import SaveFcmTokenUseCase
 from domain.usecases.tasks.AddTaskUseCase import AddTaskUseCase
 from domain.usecases.tasks.DeleteTaskUseCase import DeleteTaskUseCase
 from domain.usecases.tasks.GetTasksUseCase import GetTasksUseCase
-from domain.usecases.tasks.SyncPersonalDataUseCase import SyncPersonalDataUseCase
-from domain.usecases.tasks.SyncRoomDataUseCase import SyncRoomDataUseCase
+from domain.usecases.tasks.SyncDataUseCase import SyncDataUseCase
 from domain.usecases.tasks.UpdateTaskUseCase import UpdateTaskUseCase
 from domain.usecases.tasks.task_completion_for_room.AddTaskCompletionForRoomUseCase import AddTaskCompletionForRoomUseCase
 from domain.usecases.tasks.task_completion_for_room.DeleteTaskCompletionForRoomUseCase import DeleteTaskCompletionForRoomUseCase
@@ -28,6 +33,15 @@ from domain.usecases.tasks.task_for_room.DeleteTaskForRoomUseCase import DeleteT
 from domain.usecases.tasks.task_for_room.GetTasksForRoomUseCase import GetTasksForRoomUseCase
 from domain.usecases.tasks.task_for_room.LoadTasksForRoomByDateUseCase import LoadTasksForRoomByDateUseCase
 from domain.usecases.tasks.task_for_room.UpdateTaskForRoomUseCase import UpdateTaskForRoomUseCase
+from domain.usecases.tasks.task_for_room_discussion_messages.AddTaskForRoomDiscussionMessageUseCase import (
+    AddTaskForRoomDiscussionMessageUseCase,
+)
+from domain.usecases.tasks.task_for_room_discussion_messages.DeleteTaskForRoomDiscussionMessageUseCase import (
+    DeleteTaskForRoomDiscussionMessageUseCase,
+)
+from domain.usecases.tasks.task_for_room_discussion_messages.UpdateTaskForRoomDiscussionMessageUseCase import (
+    UpdateTaskForRoomDiscussionMessageUseCase,
+)
 from domain.usecases.tasks.task_room.AddTaskRoomUseCase import AddTaskRoomUseCase
 from domain.usecases.tasks.task_room.AssignUserToTaskUseCase import AssignUserToTaskUseCase
 from domain.usecases.tasks.task_room.JoinTaskRoomUseCase import JoinTaskRoomUseCase
@@ -67,16 +81,36 @@ def get_task_completion_repo():
     return TaskCompletionRepoImpl()
 
 
+def get_fcm_token_repo():
+    return FcmTokenRepositoryImpl()
+
+
+def save_fcm_token_use_case(repo=Depends(get_fcm_token_repo)):
+    return SaveFcmTokenUseCase(repo)
+
+
+def delete_fcm_token_use_case(repo=Depends(get_fcm_token_repo)):
+    return DeleteFcmTokenUseCase(repo)
+
+
 def get_task_completion_for_room_repo():
     return TaskCompletionForRoomRepoImpl()
 
 
-def get_auth_use_case(repo=Depends(get_user_repo), token_repo=Depends(get_token_repo)):
-    return RegisterUserUseCase(repo, token_repo)
+def get_auth_use_case(
+    repo=Depends(get_user_repo),
+    token_repo=Depends(get_token_repo),
+    fcm_repo=Depends(get_fcm_token_repo),
+):
+    return RegisterUserUseCase(repo, token_repo, fcm_repo)
 
 
-def log_in_use_case(repo=Depends(get_user_repo), token_repo=Depends(get_token_repo)):
-    return LogUserInUseCase(repo, token_repo)
+def log_in_use_case(
+    repo=Depends(get_user_repo),
+    token_repo=Depends(get_token_repo),
+    fcm_repo=Depends(get_fcm_token_repo),
+):
+    return LogUserInUseCase(repo, token_repo, fcm_repo)
 
 
 def add_task_use_case(
@@ -127,9 +161,11 @@ def update_task_room_use_case(
 
 def assign_user_to_task_use_case(
     repo=Depends(get_task_room_repo),
+    task_for_room_repo=Depends(get_task_for_room_repo),
+    auth_repo=Depends(get_user_repo),
     conn_repo=Depends(get_task_connection_repo),
 ):
-    return AssignUserToTaskUseCase(repo, conn_repo)
+    return AssignUserToTaskUseCase(repo, task_for_room_repo, auth_repo, conn_repo)
 
 
 def remove_task_assignment_use_case(
@@ -212,9 +248,10 @@ def join_task_room_use_case(
 
 def add_task_for_room_use_case(
     repo=Depends(get_task_for_room_repo),
+    auth_repo=Depends(get_user_repo),
     conn_repo=Depends(get_task_connection_repo),
 ):
-    return AddTaskForRoomUseCase(repo, conn_repo)
+    return AddTaskForRoomUseCase(repo, auth_repo, conn_repo)
 
 
 def update_task_for_room_use_case(
@@ -245,19 +282,58 @@ def load_tasks_for_room_by_date_use_case(
     return LoadTasksForRoomByDateUseCase(repo, room_repo)
 
 
-def sync_personal_data_use_case(
+def get_task_for_room_discussion_message_repo():
+    return TaskForRoomDiscussionMessageRepoImpl()
+
+
+def add_task_for_room_discussion_message_use_case(
+    repo=Depends(get_task_for_room_discussion_message_repo),
+    task_for_room_repo=Depends(get_task_for_room_repo),
+    room_repo=Depends(get_task_room_repo),
+    conn_repo=Depends(get_task_connection_repo),
+):
+    return AddTaskForRoomDiscussionMessageUseCase(
+        repo, task_for_room_repo, room_repo, conn_repo
+    )
+
+
+def update_task_for_room_discussion_message_use_case(
+    repo=Depends(get_task_for_room_discussion_message_repo),
+    task_for_room_repo=Depends(get_task_for_room_repo),
+    room_repo=Depends(get_task_room_repo),
+    conn_repo=Depends(get_task_connection_repo),
+):
+    return UpdateTaskForRoomDiscussionMessageUseCase(
+        repo, task_for_room_repo, room_repo, conn_repo
+    )
+
+
+def delete_task_for_room_discussion_message_use_case(
+    repo=Depends(get_task_for_room_discussion_message_repo),
+    task_for_room_repo=Depends(get_task_for_room_repo),
+    room_repo=Depends(get_task_room_repo),
+    conn_repo=Depends(get_task_connection_repo),
+):
+    return DeleteTaskForRoomDiscussionMessageUseCase(
+        repo, task_for_room_repo, room_repo, conn_repo
+    )
+
+
+def sync_data_use_case(
     task_repo=Depends(get_task_repo),
     completion_repo=Depends(get_task_completion_repo),
-):
-    return SyncPersonalDataUseCase(task_repo, completion_repo)
-
-
-def sync_room_data_use_case(
     room_repo=Depends(get_task_room_repo),
     task_for_room_repo=Depends(get_task_for_room_repo),
     completion_for_room_repo=Depends(get_task_completion_for_room_repo),
     auth_repo=Depends(get_user_repo),
+    discussion_message_repo=Depends(get_task_for_room_discussion_message_repo),
 ):
-    return SyncRoomDataUseCase(
-        room_repo, task_for_room_repo, completion_for_room_repo, auth_repo
+    return SyncDataUseCase(
+        task_repo,
+        completion_repo,
+        room_repo,
+        task_for_room_repo,
+        completion_for_room_repo,
+        auth_repo,
+        discussion_message_repo,
     )

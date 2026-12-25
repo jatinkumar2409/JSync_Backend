@@ -1,16 +1,26 @@
+from typing import Any, Optional
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from data.helpers.db import AsyncSessionLocal
 from data.helpers.exceptions import RepoException
 from data.models.user_model import User
-
-from data.helpers.db import AsyncSessionLocal
 from domain.repos.auth.AuthRepository import AuthRepository
 
 
 class AuthRepositoryImpl(AuthRepository):
 
-    async def get_user_from_email(self, email: str):
+    async def get_user_from_email(self, email: str, session: Optional[Any] = None):
+        if session is not None:
+            try:
+                result = await session.execute(
+                    select(User).where(User.email == email)
+                )
+                return result.scalar_one_or_none()
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))
+
         async with AsyncSessionLocal() as db:
             try:
                 result = await db.execute(
@@ -20,21 +30,39 @@ class AuthRepositoryImpl(AuthRepository):
             except SQLAlchemyError as e:
                 raise RepoException(str(e))
 
-    async def save_user_to_db(self, user: User):
+    async def save_user_to_db(self, user: User, session: Optional[Any] = None):
+        if session is not None:
+            try:
+                session.add(user)
+                await session.flush()
+                await session.refresh(user)
+                return user
+            except IntegrityError as e:
+                raise RepoException(str(e))
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))
+
         async with AsyncSessionLocal() as db:
             try:
-                db.add(user)
-                await db.commit()
+                async with db.begin():
+                    db.add(user)
                 await db.refresh(user)
                 return user
             except IntegrityError as e:
-                await db.rollback()
                 raise RepoException(str(e))
             except SQLAlchemyError as e:
-                await db.rollback()
                 raise RepoException(str(e))
 
-    async def get_user_by_id(self, user_id: str):
+    async def get_user_by_id(self, user_id: str, session: Optional[Any] = None):
+        if session is not None:
+            try:
+                result = await session.execute(
+                    select(User).where(User.id == user_id)
+                )
+                return result.scalar_one_or_none()
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))
+
         async with AsyncSessionLocal() as db:
             try:
                 result = await db.execute(
@@ -44,9 +72,20 @@ class AuthRepositoryImpl(AuthRepository):
             except SQLAlchemyError as e:
                 raise RepoException(str(e))
 
-    async def get_users_by_ids(self, user_ids: list[str]):
+    async def get_users_by_ids(
+        self, user_ids: list[str], session: Optional[Any] = None
+    ):
         if not user_ids:
             return []
+        if session is not None:
+            try:
+                result = await session.execute(
+                    select(User).where(User.id.in_(user_ids))
+                )
+                return result.scalars().all()
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))
+
         async with AsyncSessionLocal() as db:
             try:
                 result = await db.execute(

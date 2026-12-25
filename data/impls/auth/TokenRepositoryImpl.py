@@ -1,42 +1,64 @@
 import uuid
+from typing import Any, Optional
 
 from sqlalchemy import delete
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from data.helpers.db import AsyncSessionLocal
 from data.helpers.exceptions import RepoException
 from data.helpers.jwt_auth import create_refresh_token
 from data.models.session_model import Session
-from data.models.user_model import User
 from domain.repos.auth.TokenRepository import TokenRepository
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from data.helpers.db import AsyncSessionLocal
+
+
 class TokenRepositoryImpl(TokenRepository):
 
-    async def save_session(self , user : dict):
-      async with AsyncSessionLocal() as db:
-        try:
-            user["duc"] = str(uuid.uuid4())
-            token = create_refresh_token(user)
-            session = Session(id = token , user_id = user["id"])
-            db.add(session)
-            await db.commit()
-            await db.refresh(session)
-            return session
-        except IntegrityError as e:
-            print(e)
-            await db.rollback()
-            raise RepoException(str(e))
-        except SQLAlchemyError as e:
-            print(e)
-            await db.rollback()
-            raise RepoException(str(e))
+    async def save_session(self, user: dict, session: Optional[Any] = None):
+        user["duc"] = str(uuid.uuid4())
+        token = create_refresh_token(user)
+        session_obj = Session(id=token, user_id=user["id"])
 
-    async def delete_session(self , user_id : str):
-      async with AsyncSessionLocal() as db:
-        try:
-           _del = delete(Session).where(Session.user_id == user_id)
-           await db.execute(_del)
-           await db.commit()
-        except SQLAlchemyError as e:
-            print(e)
-            await db.rollback()
-            raise RepoException(str(e))
+        if session is not None:
+            try:
+                session.add(session_obj)
+                await session.flush()
+                await session.refresh(session_obj)
+                return session_obj
+            except IntegrityError as e:
+                print(e)
+                raise RepoException(str(e))
+            except SQLAlchemyError as e:
+                print(e)
+                raise RepoException(str(e))
+
+        async with AsyncSessionLocal() as db:
+            try:
+                async with db.begin():
+                    db.add(session_obj)
+                await db.refresh(session_obj)
+                return session_obj
+            except IntegrityError as e:
+                print(e)
+                raise RepoException(str(e))
+            except SQLAlchemyError as e:
+                print(e)
+                raise RepoException(str(e))
+
+    async def delete_session(self, user_id: str, session: Optional[Any] = None):
+        if session is not None:
+            try:
+                _del = delete(Session).where(Session.user_id == user_id)
+                await session.execute(_del)
+                return
+            except SQLAlchemyError as e:
+                print(e)
+                raise RepoException(str(e))
+
+        async with AsyncSessionLocal() as db:
+            try:
+                async with db.begin():
+                    _del = delete(Session).where(Session.user_id == user_id)
+                    await db.execute(_del)
+            except SQLAlchemyError as e:
+                print(e)
+                raise RepoException(str(e))

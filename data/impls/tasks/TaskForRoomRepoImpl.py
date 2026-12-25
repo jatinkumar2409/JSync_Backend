@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from data.helpers.db import AsyncSessionLocal
 from data.helpers.exceptions import RepoException, StaleTaskForRoom
+from data.models.task_for_room_assignee_model import TaskForRoomAssignee
 from data.models.task_for_room_model import TaskForRoom
 from domain.repos.tasks.TaskForRoomRepo import TaskForRoomRepo
 
@@ -22,7 +23,11 @@ def _task_for_room_data(
 
 
 class TaskForRoomRepoImpl(TaskForRoomRepo):
-    async def save_task_for_room(self, task_for_room: TaskForRoom):
+    async def save_task_for_room(
+        self,
+        task_for_room: TaskForRoom,
+        assignees: list[TaskForRoomAssignee] | None = None,
+    ):
         async with AsyncSessionLocal() as db:
             try:
                 if task_for_room.version != 1:
@@ -35,6 +40,8 @@ class TaskForRoomRepoImpl(TaskForRoomRepo):
                         )
                     )
                 db.add(task_for_room)
+                if assignees:
+                    db.add_all(assignees)
                 await db.commit()
                 await db.refresh(task_for_room)
                 return task_for_room
@@ -200,7 +207,27 @@ class TaskForRoomRepoImpl(TaskForRoomRepo):
         async with AsyncSessionLocal() as db:
             try:
                 result = await db.execute(
-                    select(TaskForRoom.room_id).where(TaskForRoom.id == task_id)
+                    select(TaskForRoom.room_id).where(
+                        and_(
+                            TaskForRoom.id == task_id,
+                            TaskForRoom.is_deleted.is_(False),
+                        )
+                    )
+                )
+                return result.scalar_one_or_none()
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))
+
+    async def get_task_by_id(self, task_id: str):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskForRoom).where(
+                        and_(
+                            TaskForRoom.id == task_id,
+                            TaskForRoom.is_deleted.is_(False),
+                        )
+                    )
                 )
                 return result.scalar_one_or_none()
             except SQLAlchemyError as e:

@@ -11,7 +11,7 @@ from data.helpers.exceptions import (
 )
 from data.helpers.jwt_auth import verify_token
 from data.schemas.task_for_room_assignee_schema import TaskForRoomAssigneeDto
-from data.schemas.task_for_room_schema import TaskForRoomDto
+from data.schemas.task_for_room_schema import CreateTaskForRoomDTO, TaskForRoomDto
 from data.schemas.task_room_member_schema import TaskRoomMemberDto
 from data.schemas.task_room_schema import AddTaskRoomDto, JoinRoomResponseDto, TaskRoomDto
 from data.schemas.websocket_message import (
@@ -158,7 +158,7 @@ async def remove_task_room(
 @task_for_room_router.post("/add_task_for_room")
 async def add_task_for_room(
     request: Request,
-    task_dto: TaskForRoomDto,
+    task_dto: CreateTaskForRoomDTO,
     usecase: AddTaskForRoomUseCase = Depends(add_task_for_room_use_case),
 ):
     try:

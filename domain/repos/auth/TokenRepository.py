@@ -1,16 +1,12 @@
 from abc import ABC, abstractmethod
-
-from data.models.user_model import User
+from typing import Any, Optional
 
 
 class TokenRepository(ABC):
     @abstractmethod
-    async def save_session(self , user : dict):
+    async def save_session(self, user: dict, session: Optional[Any] = None):
         pass
 
     @abstractmethod
-    async def delete_session(self , user_id : str):
+    async def delete_session(self, user_id: str, session: Optional[Any] = None):
         pass
-
-
-

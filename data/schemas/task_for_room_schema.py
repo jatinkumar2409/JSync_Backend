@@ -1,6 +1,8 @@
-from typing import Optional
+from typing import List, Optional
 
 from pydantic import BaseModel
+
+from data.schemas.task_for_room_assignee_schema import TaskForRoomAssigneeDto
 
 
 class TaskForRoomDto(BaseModel):
@@ -45,3 +47,7 @@ class TaskForRoomDto(BaseModel):
             else None,
             isDeleted=task.is_deleted,
         )
+
+
+class CreateTaskForRoomDTO(TaskForRoomDto):
+    taskAssignees: List[TaskForRoomAssigneeDto]

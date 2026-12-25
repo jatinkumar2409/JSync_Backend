@@ -5,7 +5,10 @@ from pydantic import BaseModel, Field
 from data.schemas.task_completion_for_room_schema import TaskCompletionForRoomDto
 from data.schemas.task_completion_schema import TaskCompletionDto
 from data.schemas.task_for_room_assignee_schema import TaskForRoomAssigneeDto
-from data.schemas.task_for_room_schema import TaskForRoomDto
+from data.schemas.task_for_room_discussion_message_schema import (
+    TaskForRoomDiscussionMessageDto,
+)
+from data.schemas.task_for_room_schema import CreateTaskForRoomDTO, TaskForRoomDto
 from data.schemas.task_room_member_schema import TaskRoomMemberDto
 from data.schemas.task_room_schema import TaskRoomDto
 from data.schemas.task_schema import TaskDTO
@@ -40,21 +43,21 @@ class DeleteTaskCompletionMessage(BaseModel):
 class AddTaskForRoomMessage(BaseModel):
     type: Literal["add_task_for_room"] = "add_task_for_room"
     taskRoomId: str
-    task: Union[TaskForRoomDto, TaskDTO]
+    task: CreateTaskForRoomDTO
     excludeIds: Optional[list[str]] = None
 
 
 class UpdateTaskForRoomMessage(BaseModel):
     type: Literal["update_task_for_room"] = "update_task_for_room"
     taskRoomId: str
-    task: Union[TaskForRoomDto, TaskDTO]
+    task: TaskForRoomDto
     excludeIds: Optional[list[str]] = None
 
 
 class DeleteTaskForRoomMessage(BaseModel):
     type: Literal["delete_task_for_room"] = "delete_task_for_room"
     taskRoomId: str
-    task: Union[TaskForRoomDto, TaskDTO]
+    task: TaskForRoomDto
     excludeIds: Optional[list[str]] = None
 
 
@@ -131,6 +134,33 @@ class UpdateRoomMessage(BaseModel):
     excludeIds: Optional[list[str]] = None
 
 
+class AddTaskForRoomDiscussionMessageMessage(BaseModel):
+    type: Literal[
+        "add_task_for_room_discussion_message", "add_discussion_message"
+    ] = "add_task_for_room_discussion_message"
+    taskRoomId: str
+    discussionMessage: TaskForRoomDiscussionMessageDto
+    excludeIds: Optional[list[str]] = None
+
+
+class UpdateTaskForRoomDiscussionMessageMessage(BaseModel):
+    type: Literal[
+        "update_task_for_room_discussion_message", "update_discussion_message"
+    ] = "update_task_for_room_discussion_message"
+    taskRoomId: str
+    discussionMessage: TaskForRoomDiscussionMessageDto
+    excludeIds: Optional[list[str]] = None
+
+
+class DeleteTaskForRoomDiscussionMessageMessage(BaseModel):
+    type: Literal[
+        "delete_task_for_room_discussion_message", "delete_discussion_message"
+    ] = "delete_task_for_room_discussion_message"
+    taskRoomId: str
+    discussionMessage: TaskForRoomDiscussionMessageDto
+    excludeIds: Optional[list[str]] = None
+
+
 class ErrorMessage(BaseModel):
     type: Literal["error"] = "error"
     error: str
@@ -163,6 +193,9 @@ WebsocketMessage = Annotated[
         AddMemberToRoomMessage,
         RemoveMemberFromRoomMessage,
         UpdateRoomMessage,
+        AddTaskForRoomDiscussionMessageMessage,
+        UpdateTaskForRoomDiscussionMessageMessage,
+        DeleteTaskForRoomDiscussionMessageMessage,
         ErrorMessage,
         PingMessage,
         PongMessage,

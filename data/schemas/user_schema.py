@@ -9,11 +9,15 @@ class User_Schema(BaseModel):
     email: str
     profile: Optional[str] = None
 
+
 class Sign_Up_Request(BaseModel):
-    name : str
-    email : str
-    password : str
+    name: str
+    email: str
+    password: str
+    token: Optional[str] = None
+
 
 class Sign_In_Request(BaseModel):
-    email : str
-    password : str
+    email: str
+    password: str
+    token: Optional[str] = None

@@ -1,3 +1,4 @@
+import logging
 from collections import defaultdict
 from typing import Optional
 
@@ -20,10 +21,12 @@ from data.schemas.user_schema import User_Schema
 from data.schemas.websocket_message import (
     AddMemberToRoomMessage,
     AddTaskCompletionForRoomMessage,
+    AddTaskForRoomDiscussionMessageMessage,
     AddTaskForRoomMessage,
     AssignTaskMessage,
     DeleteTaskCompletionForRoomMessage,
     DeleteTaskCompletionMessage,
+    DeleteTaskForRoomDiscussionMessageMessage,
     DeleteTaskForRoomMessage,
     DeleteTaskMessage,
     ErrorMessage,
@@ -36,6 +39,7 @@ from data.schemas.websocket_message import (
     TaskMessage,
     UnassignTaskMessage,
     UpdateRoomMessage,
+    UpdateTaskForRoomDiscussionMessageMessage,
     UpdateTaskForRoomMessage,
     UpdateTaskMessage,
 )
@@ -64,6 +68,15 @@ from domain.usecases.tasks.task_for_room.DeleteTaskForRoomUseCase import (
 from domain.usecases.tasks.task_for_room.UpdateTaskForRoomUseCase import (
     UpdateTaskForRoomUseCase,
 )
+from domain.usecases.tasks.task_for_room_discussion_messages.AddTaskForRoomDiscussionMessageUseCase import (
+    AddTaskForRoomDiscussionMessageUseCase,
+)
+from domain.usecases.tasks.task_for_room_discussion_messages.DeleteTaskForRoomDiscussionMessageUseCase import (
+    DeleteTaskForRoomDiscussionMessageUseCase,
+)
+from domain.usecases.tasks.task_for_room_discussion_messages.UpdateTaskForRoomDiscussionMessageUseCase import (
+    UpdateTaskForRoomDiscussionMessageUseCase,
+)
 from domain.usecases.tasks.task_room.AssignUserToTaskUseCase import (
     AssignUserToTaskUseCase,
 )
@@ -80,6 +93,9 @@ from domain.usecases.tasks.task_room_members.AddTaskRoomMemberUseCase import (
 from domain.usecases.tasks.task_room_members.RemoveTaskRoomMemberUseCase import (
     RemoveTaskRoomMemberUseCase,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 class ConnectionRepoImpl(ConnectionRepository):
@@ -150,12 +166,48 @@ class ConnectionRepoImpl(ConnectionRepository):
         if msg_exclude_ids:
             excluded.update(msg_exclude_ids)
 
+        msg_type = getattr(message_model, "type", type(message_model).__name__)
         payload = message_model.model_dump(mode="json")
+
+        print(
+            f"[WS Broadcast] _broadcast_to_members called: room_member_targets={member_ids}, excluded={list(excluded)}, msg_type={msg_type}"
+        )
+        logger.info(
+            f"_broadcast_to_members called: room_member_targets={member_ids}, excluded={list(excluded)}, msg_type={msg_type}"
+        )
+
         for member_id in member_ids:
             if member_id in excluded:
+                print(f"[WS Broadcast] Skipping excluded member_id={member_id}")
                 continue
-            for connection in tuple(self.connections.get(member_id, ())):
-                await connection.send_json(payload)
+            sockets = tuple(self.connections.get(member_id, ()))
+            if not sockets:
+                print(
+                    f"[WS Broadcast] NO ACTIVE WS CONNECTIONS found in memory for member_id={member_id}"
+                )
+                logger.warning(
+                    f"No active WS connection found for member_id={member_id}"
+                )
+            else:
+                print(
+                    f"[WS Broadcast] Found {len(sockets)} active socket connection(s) for member_id={member_id}. Sending JSON payload..."
+                )
+                logger.info(
+                    f"Sending WS payload to member_id={member_id} ({len(sockets)} socket(s))"
+                )
+                for connection in sockets:
+                    try:
+                        await connection.send_json(payload)
+                        print(
+                            f"[WS Broadcast] SUCCESS: Payload sent to member_id={member_id}"
+                        )
+                    except Exception as e:
+                        print(
+                            f"[WS Broadcast] ERROR sending WS payload to member_id={member_id}: {e}"
+                        )
+                        logger.error(
+                            f"Error sending payload to member_id={member_id}: {e}"
+                        )
 
     async def _broadcast_to_user(self, user_id: str, message_model: BaseModel):
         payload = message_model.model_dump(mode="json")
@@ -168,6 +220,18 @@ class ConnectionRepoImpl(ConnectionRepository):
         message_model: BaseModel,
         exclude_ids: Optional[list[str]] = None,
     ):
+        active_users = list(self.connections.keys())
+        msg_type = getattr(message_model, "type", type(message_model).__name__)
+        print(
+            f"[WS Broadcast] broadcast_to_room initiated for room_id={room_id}, msg_type={msg_type}"
+        )
+        print(
+            f"[WS Broadcast] All active connected user_ids in WS memory: {active_users}"
+        )
+        logger.info(
+            f"broadcast_to_room initiated for room_id={room_id}, active_users={active_users}"
+        )
+
         if (
             isinstance(message_model, (JoinMemberMessage, AddMemberToRoomMessage))
             and message_model.user is None
@@ -176,6 +240,11 @@ class ConnectionRepoImpl(ConnectionRepository):
                 message_model.member.memberId
             )
         member_ids = await self._get_room_members(room_id)
+        print(
+            f"[WS Broadcast] Database returned room members for room_id={room_id}: {member_ids}"
+        )
+        logger.info(f"Room members for room_id={room_id}: {member_ids}")
+
         await self._broadcast_to_members(
             member_ids, message_model, exclude_ids=exclude_ids
         )
@@ -204,6 +273,9 @@ class ConnectionRepoImpl(ConnectionRepository):
         add_task_room_member_use_case: AddTaskRoomMemberUseCase = None,
         remove_task_room_member_use_case: RemoveTaskRoomMemberUseCase = None,
         update_task_room_use_case: UpdateTaskRoomUseCase = None,
+        add_task_for_room_discussion_message_use_case: AddTaskForRoomDiscussionMessageUseCase = None,
+        update_task_for_room_discussion_message_use_case: UpdateTaskForRoomDiscussionMessageUseCase = None,
+        delete_task_for_room_discussion_message_use_case: DeleteTaskForRoomDiscussionMessageUseCase = None,
     ):
         message_type = (
             message.get("type", "unknown") if isinstance(message, dict) else "unknown"
@@ -332,6 +404,52 @@ class ConnectionRepoImpl(ConnectionRepository):
                             msg.taskCompletion.taskId, msg.taskCompletion.version
                         )
                     await self._broadcast_to_members(member_ids, msg)
+
+                # -------------------------------------------------------------
+                # Discussion Messages
+                # -------------------------------------------------------------
+                case "add_task_for_room_discussion_message" | "add_discussion_message":
+                    msg = AddTaskForRoomDiscussionMessageMessage.model_validate(
+                        message
+                    )
+                    if (
+                        add_task_for_room_discussion_message_use_case
+                        is not None
+                    ):
+                        await add_task_for_room_discussion_message_use_case.execute(
+                            msg.discussionMessage
+                        )
+
+                case (
+                    "update_task_for_room_discussion_message"
+                    | "update_discussion_message"
+                ):
+                    msg = UpdateTaskForRoomDiscussionMessageMessage.model_validate(
+                        message
+                    )
+                    if (
+                        update_task_for_room_discussion_message_use_case
+                        is not None
+                    ):
+                        await update_task_for_room_discussion_message_use_case.execute(
+                            msg.discussionMessage
+                        )
+
+                case (
+                    "delete_task_for_room_discussion_message"
+                    | "delete_discussion_message"
+                ):
+                    msg = DeleteTaskForRoomDiscussionMessageMessage.model_validate(
+                        message
+                    )
+                    if (
+                        delete_task_for_room_discussion_message_use_case
+                        is not None
+                    ):
+                        await delete_task_for_room_discussion_message_use_case.execute(
+                            msg.discussionMessage.id,
+                            msg.discussionMessage.version,
+                        )
 
                 # -------------------------------------------------------------
                 # Room Task Assignments & Unassignments
