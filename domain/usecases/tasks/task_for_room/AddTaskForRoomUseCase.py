@@ -9,6 +9,7 @@ from data.schemas.websocket_message import AddTaskForRoomMessage
 from domain.repos.auth.AuthRepository import AuthRepository
 from domain.repos.tasks.ConnectionRepository import ConnectionRepository
 from domain.repos.tasks.TaskForRoomRepo import TaskForRoomRepo
+from domain.repos.tasks.TaskRoomRepo import TaskRoomRepo
 from services.notification_service import send_notification_to_users
 
 logger = logging.getLogger(__name__)
@@ -18,10 +19,12 @@ class AddTaskForRoomUseCase:
     def __init__(
         self,
         repo: TaskForRoomRepo,
+        room_repo: TaskRoomRepo,
         auth_repo: AuthRepository,
         conn_repo: ConnectionRepository,
     ):
         self.repo = repo
+        self.room_repo = room_repo
         self.auth_repo = auth_repo
         self.conn_repo = conn_repo
 
@@ -121,9 +124,15 @@ class AddTaskForRoomUseCase:
                 )
                 if assignee_ids:
                     try:
+                        task_room = await self.room_repo.get_task_room(
+                            task_dto.roomId
+                        )
+                        title = (
+                            task_room.title if task_room else task_dto.taskName
+                        )
                         await send_notification_to_users(
                             user_ids=assignee_ids,
-                            title=task_dto.taskName,
+                            title=title,
                             description=f"{assigner_name} assigned a task to you",
                             data={
                                 "type": "task_assigned",

@@ -48,14 +48,19 @@ class AssignUserToTaskUseCase:
             # Send Push Notification to Assignee
             if assignment_dto.assigneeId != assignment_dto.assignerId:
                 try:
-                    task = await self.task_for_room_repo.get_task_by_id(
-                        assignment_dto.taskForRoomId
-                    )
+                    task_room = await self.repo.get_task_room(assignment_dto.roomId)
+                    if task_room:
+                        title = task_room.title
+                    else:
+                        task = await self.task_for_room_repo.get_task_by_id(
+                            assignment_dto.taskForRoomId
+                        )
+                        title = task.task_name if task else "Task Assignment"
+
                     assigner_user = await self.auth_repo.get_user_by_id(
                         assignment_dto.assignerId
                     )
                     assigner_name = assigner_user.name if assigner_user else "Someone"
-                    title = task.task_name if task else "Task Assignment"
 
                     await send_notification_to_user(
                         user_id=assignment_dto.assigneeId,

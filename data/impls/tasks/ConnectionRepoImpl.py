@@ -466,7 +466,10 @@ class ConnectionRepoImpl(ConnectionRepository):
                     member_ids = await self._get_room_members(msg.taskRoomId)
                     if remove_task_assignment_use_case is not None:
                         await remove_task_assignment_use_case.execute(
-                            msg.roomId, msg.taskForRoomId, msg.assigneeId
+                            msg.roomId,
+                            msg.taskForRoomId,
+                            msg.assigneeId,
+                            removed_by=user_id,
                         )
                     await self._broadcast_to_members(member_ids, msg)
 

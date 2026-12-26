@@ -298,7 +298,12 @@ async def remove_task_assignment(
     try:
         token = request.headers.get("Authorization")
         payload = verify_token(token_with_scheme=token, token_type="access")
-        await usecase.execute(room_id, task_for_room_id, assignee_id)
+        await usecase.execute(
+            room_id,
+            task_for_room_id,
+            assignee_id,
+            removed_by=payload["id"],
+        )
         return {"success": True}
     except TokenExpiredException as e:
         raise HTTPException(status_code=401, detail=str(e))

@@ -144,6 +144,29 @@ class TaskForRoomDiscussionMessageRepoImpl(TaskForRoomDiscussionMessageRepo):
             except SQLAlchemyError as e:
                 raise RepoException(str(e))
 
+    async def get_commenter_ids_for_task(
+        self, task_for_room_id: str, exclude_user_id: Optional[str] = None
+    ) -> list[str]:
+        async with AsyncSessionLocal() as db:
+            try:
+                query = (
+                    select(TaskForRoomDiscussionMessage.member_id)
+                    .distinct()
+                    .where(
+                        TaskForRoomDiscussionMessage.task_for_room_id
+                        == task_for_room_id,
+                        TaskForRoomDiscussionMessage.is_deleted.is_(False),
+                    )
+                )
+                if exclude_user_id is not None:
+                    query = query.where(
+                        TaskForRoomDiscussionMessage.member_id != exclude_user_id
+                    )
+                result = await db.execute(query)
+                return list(result.scalars().all())
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))
+
     async def get_discussion_message_by_id(self, message_id: str):
         async with AsyncSessionLocal() as db:
             try:

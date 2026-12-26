@@ -170,9 +170,13 @@ def assign_user_to_task_use_case(
 
 def remove_task_assignment_use_case(
     repo=Depends(get_task_room_repo),
+    task_for_room_repo=Depends(get_task_for_room_repo),
+    auth_repo=Depends(get_user_repo),
     conn_repo=Depends(get_task_connection_repo),
 ):
-    return RemoveTaskAssignmentUseCase(repo, conn_repo)
+    return RemoveTaskAssignmentUseCase(
+        repo, task_for_room_repo, auth_repo, conn_repo
+    )
 
 
 def add_task_room_member_use_case(
@@ -248,10 +252,11 @@ def join_task_room_use_case(
 
 def add_task_for_room_use_case(
     repo=Depends(get_task_for_room_repo),
+    room_repo=Depends(get_task_room_repo),
     auth_repo=Depends(get_user_repo),
     conn_repo=Depends(get_task_connection_repo),
 ):
-    return AddTaskForRoomUseCase(repo, auth_repo, conn_repo)
+    return AddTaskForRoomUseCase(repo, room_repo, auth_repo, conn_repo)
 
 
 def update_task_for_room_use_case(
@@ -290,10 +295,11 @@ def add_task_for_room_discussion_message_use_case(
     repo=Depends(get_task_for_room_discussion_message_repo),
     task_for_room_repo=Depends(get_task_for_room_repo),
     room_repo=Depends(get_task_room_repo),
+    auth_repo=Depends(get_user_repo),
     conn_repo=Depends(get_task_connection_repo),
 ):
     return AddTaskForRoomDiscussionMessageUseCase(
-        repo, task_for_room_repo, room_repo, conn_repo
+        repo, task_for_room_repo, room_repo, auth_repo, conn_repo
     )
 
 

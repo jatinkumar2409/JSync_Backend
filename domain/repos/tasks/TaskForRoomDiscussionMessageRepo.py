@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from typing import Optional
 
 from data.models.task_for_room_discussion_message_model import TaskForRoomDiscussionMessage
 
@@ -26,6 +27,12 @@ class TaskForRoomDiscussionMessageRepo(ABC):
     async def get_discussion_messages_for_task(
         self, task_for_room_id: str
     ):
+        pass
+
+    @abstractmethod
+    async def get_commenter_ids_for_task(
+        self, task_for_room_id: str, exclude_user_id: Optional[str] = None
+    ) -> list[str]:
         pass
 
     @abstractmethod
