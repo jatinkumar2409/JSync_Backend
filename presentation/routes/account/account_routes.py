@@ -65,10 +65,14 @@ async def change_name(
         )
         user_id = payload["id"]
 
-        if not body.name.strip():
-            raise HTTPException(status_code=400, detail="Name cannot be empty")
+        trimmed_name = body.name.strip()
+        if len(trimmed_name) < 2:
+            raise HTTPException(
+                status_code=400,
+                detail="Name must be at least 2 characters long",
+            )
 
-        await user_repo.update_name(user_id, body.name.strip())
+        await user_repo.update_name(user_id, trimmed_name)
         return {"success": True}
     except TokenExpiredException as exc:
         raise HTTPException(status_code=401, detail=str(exc))
