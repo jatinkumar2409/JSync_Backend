@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from config.firebase import initialize_firebase
 from presentation.routes.auth.auth_routes import auth_router
+from presentation.routes.account.account_routes import account_router
 from presentation.routes.generic.generic_routes import gen_router
 from presentation.routes.messages.task_for_room_discussion_message_routes import (
     task_for_room_discussion_message_router,
@@ -47,6 +48,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(account_router)
 app.include_router(task_router)
 app.include_router(gen_router)
 app.include_router(ask_ai_router)

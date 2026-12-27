@@ -4,6 +4,7 @@ from data.helpers.db import getdb
 from data.impls.auth.AuthRepositoryImpl import AuthRepositoryImpl
 from data.impls.auth.FcmTokenRepositoryImpl import FcmTokenRepositoryImpl
 from data.impls.auth.TokenRepositoryImpl import TokenRepositoryImpl
+from data.impls.ImageRepositoryImpl import ImageRepositoryImpl
 from data.impls.tasks.ConnectionRepoImpl import ConnectionRepoImpl, connection_repo_impl
 from data.impls.tasks.TaskCompletionForRoomRepoImpl import TaskCompletionForRoomRepoImpl
 from data.impls.tasks.TaskCompletionRepoImpl import TaskCompletionRepoImpl
@@ -17,6 +18,7 @@ from domain.usecases.auth.DeleteFcmTokenUseCase import DeleteFcmTokenUseCase
 from domain.usecases.auth.LogUserInUseCase import LogUserInUseCase
 from domain.usecases.auth.RegisterUserUseCase import RegisterUserUseCase
 from domain.usecases.auth.SaveFcmTokenUseCase import SaveFcmTokenUseCase
+from domain.usecases.auth.ChangeProfileUseCase import ChangeProfileUseCase
 from domain.usecases.tasks.AddTaskUseCase import AddTaskUseCase
 from domain.usecases.tasks.DeleteTaskUseCase import DeleteTaskUseCase
 from domain.usecases.tasks.GetTasksUseCase import GetTasksUseCase
@@ -83,6 +85,17 @@ def get_task_completion_repo():
 
 def get_fcm_token_repo():
     return FcmTokenRepositoryImpl()
+
+
+def get_image_repo():
+    return ImageRepositoryImpl()
+
+
+def change_profile_use_case(
+    image_repo=Depends(get_image_repo),
+    user_repo=Depends(get_user_repo),
+):
+    return ChangeProfileUseCase(image_repo, user_repo)
 
 
 def save_fcm_token_use_case(repo=Depends(get_fcm_token_repo)):

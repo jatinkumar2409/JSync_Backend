@@ -94,3 +94,61 @@ class AuthRepositoryImpl(AuthRepository):
                 return result.scalars().all()
             except SQLAlchemyError as e:
                 raise RepoException(str(e))
+
+    async def update_profile(
+        self, user_id: str, profile_url: str, session: Optional[Any] = None
+    ):
+        if session is not None:
+            try:
+                result = await session.execute(select(User).where(User.id == user_id))
+                user = result.scalar_one_or_none()
+                if user is None:
+                    raise RepoException("User not found")
+                user.profile = profile_url
+                await session.flush()
+                await session.refresh(user)
+                return user
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))
+
+        async with AsyncSessionLocal() as db:
+            try:
+                async with db.begin():
+                    result = await db.execute(select(User).where(User.id == user_id))
+                    user = result.scalar_one_or_none()
+                    if user is None:
+                        raise RepoException("User not found")
+                    user.profile = profile_url
+                await db.refresh(user)
+                return user
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))
+
+    async def update_name(
+        self, user_id: str, name: str, session: Optional[Any] = None
+    ):
+        if session is not None:
+            try:
+                result = await session.execute(select(User).where(User.id == user_id))
+                user = result.scalar_one_or_none()
+                if user is None:
+                    raise RepoException("User not found")
+                user.name = name
+                await session.flush()
+                await session.refresh(user)
+                return user
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))
+
+        async with AsyncSessionLocal() as db:
+            try:
+                async with db.begin():
+                    result = await db.execute(select(User).where(User.id == user_id))
+                    user = result.scalar_one_or_none()
+                    if user is None:
+                        raise RepoException("User not found")
+                    user.name = name
+                await db.refresh(user)
+                return user
+            except SQLAlchemyError as e:
+                raise RepoException(str(e))
