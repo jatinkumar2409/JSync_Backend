@@ -2,6 +2,8 @@ from fastapi import Depends
 
 from data.helpers.db import getdb
 from data.impls.auth.AuthRepositoryImpl import AuthRepositoryImpl
+from data.impls.auth.EmailRepositoryImpl import EmailRepositoryImpl
+from data.impls.auth.VerificationTokenRepositoryImpl import VerificationTokenRepositoryImpl
 from data.impls.auth.FcmTokenRepositoryImpl import FcmTokenRepositoryImpl
 from data.impls.auth.TokenRepositoryImpl import TokenRepositoryImpl
 from data.impls.ImageRepositoryImpl import ImageRepositoryImpl
@@ -14,9 +16,11 @@ from data.impls.tasks.TaskForRoomDiscussionMessageRepoImpl import (
 from data.impls.tasks.TaskForRoomRepoImpl import TaskForRoomRepoImpl
 from data.impls.tasks.TaskRepositoryImpl import TaskRepositoryImpl
 from data.impls.tasks.TaskRoomRepoImpl import TaskRoomRepoImpl
+from services.email_verification_service import EmailVerificationService
 from domain.usecases.auth.DeleteFcmTokenUseCase import DeleteFcmTokenUseCase
 from domain.usecases.auth.LogUserInUseCase import LogUserInUseCase
 from domain.usecases.auth.RegisterUserUseCase import RegisterUserUseCase
+from domain.usecases.auth.ResetPasswordUseCase import ResetPasswordUseCase
 from domain.usecases.auth.SaveFcmTokenUseCase import SaveFcmTokenUseCase
 from domain.usecases.auth.ChangeProfileUseCase import ChangeProfileUseCase
 from domain.usecases.tasks.AddTaskUseCase import AddTaskUseCase
@@ -57,6 +61,28 @@ from domain.usecases.tasks.task_room_members.RemoveTaskRoomMemberUseCase import 
 
 def get_user_repo():
     return AuthRepositoryImpl()
+
+
+def get_email_repo():
+    return EmailRepositoryImpl()
+
+
+def get_verification_token_repo():
+    return VerificationTokenRepositoryImpl()
+
+
+def get_email_verification_service(
+    email_repo=Depends(get_email_repo),
+    verification_token_repo=Depends(get_verification_token_repo),
+):
+    return EmailVerificationService(email_repo, verification_token_repo)
+
+
+def reset_password_use_case(
+    repo=Depends(get_user_repo),
+    email_verification_service=Depends(get_email_verification_service),
+):
+    return ResetPasswordUseCase(repo, email_verification_service)
 
 
 def get_token_repo():

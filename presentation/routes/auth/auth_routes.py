@@ -4,20 +4,82 @@ from starlette.responses import JSONResponse
 from data.helpers.exceptions import TokenExpiredException, UseCaseException
 from data.helpers.jwt_auth import verify_token
 from data.models.user_model import User
+from data.models.verification_token_model import VerificationTokenPurpose
 from data.schemas.fcm_token_schema import SaveFcmTokenRequestDto
 from data.schemas.user_schema import Sign_In_Request, Sign_Up_Request
+from data.schemas.verification_schema import (
+    ResetPasswordRequest,
+    SendVerificationRequest,
+    VerifyTokenAndSignUpRequest,
+)
 from domain.usecases.auth.DeleteFcmTokenUseCase import DeleteFcmTokenUseCase
 from domain.usecases.auth.LogUserInUseCase import LogUserInUseCase
 from domain.usecases.auth.RegisterUserUseCase import RegisterUserUseCase
+from domain.usecases.auth.ResetPasswordUseCase import ResetPasswordUseCase
 from domain.usecases.auth.SaveFcmTokenUseCase import SaveFcmTokenUseCase
 from presentation.deps.dependencies import (
     delete_fcm_token_use_case,
+    get_email_verification_service,
     get_auth_use_case,
     log_in_use_case,
+    reset_password_use_case,
     save_fcm_token_use_case,
 )
+from services.email_verification_service import EmailVerificationService
 
 auth_router = APIRouter()
+
+
+@auth_router.post("/send_verification")
+async def send_verification(
+    req: SendVerificationRequest = Body(...),
+    service: EmailVerificationService = Depends(get_email_verification_service),
+):
+    try:
+        await service.send_verification(email=req.email, purpose=req.purpose)
+        return {"success": True}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@auth_router.post("/verify_token_and_sign_up")
+async def verify_token_and_sign_up(
+    req: VerifyTokenAndSignUpRequest = Body(...),
+    service: EmailVerificationService = Depends(get_email_verification_service),
+    usecase: RegisterUserUseCase = Depends(get_auth_use_case),
+):
+    email = await service.verify_token(
+        req.token,
+        VerificationTokenPurpose.EMAIL_VERIFICATION,
+    )
+    if email is None:
+        raise HTTPException(status_code=400, detail="Invalid or expired verification token")
+
+    user = User(name=req.name, email=email, password=req.password, profile="")
+    try:
+        tokens = await usecase.execute(user, fcm_token=req.fcm_token)
+        return {
+            "accessToken": tokens[0],
+            "refreshToken": tokens[1],
+            "userId": tokens[2],
+        }
+    except UseCaseException as e:
+        raise HTTPException(status_code=400, detail=e.args[0])
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@auth_router.post("/verify_token_and_reset_password")
+async def verify_token_and_reset_password(
+    req: ResetPasswordRequest = Body(...),
+    usecase: ResetPasswordUseCase = Depends(reset_password_use_case),
+):
+    try:
+        await usecase.execute(req.token, req.new_password)
+        return {"success": True}
+    except UseCaseException as e:
+        raise HTTPException(status_code=400, detail=e.args[0])
+
 
 @auth_router.post("/sign_up")
 async def sign_up(req : Sign_Up_Request = Body(...), usecase : RegisterUserUseCase = Depends(get_auth_use_case)):

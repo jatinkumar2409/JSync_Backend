@@ -16,6 +16,7 @@ from data.models.task_for_room_assignee_model import TaskForRoomAssignee
 from data.models.task_completion_for_room_model import TaskCompletionForRoom
 from data.models.task_room_settings_model import TaskRoomSettings
 from data.models.fcm_token_model import FcmToken
+from data.models.verification_token_model import VerificationToken
 from data.models.task_for_room_discussion_message_model import TaskForRoomDiscussionMessage
 from dotenv import load_dotenv
 import os

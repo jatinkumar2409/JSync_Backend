@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from config.firebase import initialize_firebase
 from presentation.routes.auth.auth_routes import auth_router
@@ -32,6 +34,31 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    if exc.status_code == 409:
+        return JSONResponse(status_code=exc.status_code, content=exc.detail)
+
+    if isinstance(exc.detail, dict) and set(exc.detail) == {"message"}:
+        return JSONResponse(status_code=exc.status_code, content=exc.detail)
+
+    if isinstance(exc.detail, str):
+        message = exc.detail
+    else:
+        message = str(exc.detail)
+    return JSONResponse(status_code=exc.status_code, content={"message": message})
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_exception_handler(
+    request: Request,
+    exc: RequestValidationError,
+):
+    errors = exc.errors()
+    message = errors[0]["msg"] if errors else "Invalid request"
+    return JSONResponse(status_code=422, content={"message": message})
 
 origins = [
     "http://localhost:3000",   # Next.js frontend
