@@ -1,6 +1,15 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, Integer, String
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+)
 from sqlalchemy.orm import relationship
 
 from data.helpers.db import Base, sync_seq
@@ -8,12 +17,17 @@ from data.helpers.db import Base, sync_seq
 
 class Task(Base):
     __tablename__ = "tasks"
+    __table_args__ = (
+        CheckConstraint("color BETWEEN 0 AND 5", name="ck_tasks_color_range"),
+    )
+
     id = Column(String, primary_key=True, nullable=False, unique=True, index=True)
     task_name = Column(String, nullable=False)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     due_at = Column(DateTime, nullable=True)
     type = Column(Integer, nullable=False)
     priority = Column(Integer, nullable=False)
+    color = Column(Integer, nullable=False)
     has_done = Column(Boolean, nullable=False, default=False)
     tags = Column(String, nullable=False)
     updated_at = Column(
@@ -27,7 +41,6 @@ class Task(Base):
     belongs_to_date = Column(
         DateTime, nullable=False, default=datetime.utcnow, index=True
     )
-    expiry_time = Column(DateTime, nullable=True)
     is_deleted = Column(Boolean, nullable=False, default=False)
     seq = Column(
         BigInteger,

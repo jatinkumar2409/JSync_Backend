@@ -1,7 +1,11 @@
 from typing import Optional
 
 from data.helpers.db import AsyncSessionLocal
-from data.helpers.exceptions import RepoException, UseCaseException
+from data.helpers.exceptions import (
+    FcmTokenConflictException,
+    RepoException,
+    UseCaseException,
+)
 from data.helpers.jwt_auth import create_access_token
 from data.helpers.password_hashing import verify_password
 from data.models.session_model import Session
@@ -23,7 +27,11 @@ class LogUserInUseCase:
         self.fcm_repo = fcm_repo
 
     async def execute(
-        self, email: str, password: str, fcm_token: Optional[str] = None
+        self,
+        email: str,
+        password: str,
+        fcm_token: str,
+        device_id: str,
     ):
         try:
             async with AsyncSessionLocal() as session:
@@ -42,15 +50,20 @@ class LogUserInUseCase:
                     )
                     access_token = create_access_token(user_dict.model_dump())
 
-                    if fcm_token and self.fcm_repo:
+                    if self.fcm_repo:
                         print(
                             f"[LogUserInUseCase] Saving FCM token for user_id={user.id}"
                         )
                         await self.fcm_repo.save_fcm_token(
-                            user.id, fcm_token, session=session
+                            user_id=user.id,
+                            fcm_token=fcm_token,
+                            device_id=device_id,
+                            session=session,
                         )
 
             return [access_token, session_model.id, user.id]
+        except FcmTokenConflictException:
+            raise
         except RepoException as e:
             print(e)
             raise UseCaseException(str(e))

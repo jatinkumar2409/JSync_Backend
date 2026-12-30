@@ -3,6 +3,13 @@ class RepoException(Exception):
         self.message = message
         super().__init__(self.message)
 
+
+class FcmTokenConflictException(Exception):
+    def __init__(self, message: str = "FCM token is already assigned to another device"):
+        self.message = message
+        super().__init__(self.message)
+
+
 class StaleVersionException(Exception):
     def __init__(self, message: str = "STALE_VERSION"):
         self.message = message

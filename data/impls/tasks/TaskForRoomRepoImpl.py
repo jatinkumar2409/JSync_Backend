@@ -81,12 +81,12 @@ class TaskForRoomRepoImpl(TaskForRoomRepo):
                         due_at=task_for_room.due_at,
                         type=task_for_room.type,
                         priority=task_for_room.priority,
+                        color=task_for_room.color,
                         has_done=task_for_room.has_done,
                         tags=task_for_room.tags,
                         updated_at=datetime.utcnow(),
                         version=task_for_room.version,
                         belongs_to_date=task_for_room.belongs_to_date,
-                        expiry_time=task_for_room.expiry_time,
                         is_deleted=task_for_room.is_deleted,
                     )
                 )

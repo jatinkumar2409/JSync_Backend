@@ -29,12 +29,10 @@ class UpdateTaskUseCase:
                 due_at=due_at,
                 type=task_dto.type,
                 priority=task_dto.priority,
+                color=task_dto.color,
                 has_done=task_dto.hasDone,
                 tags=task_dto.tags,
                 belongs_to_date=datetime.fromtimestamp(task_dto.belongsToDate / 1000),
-                expiry_time=datetime.fromtimestamp(task_dto.expiryTime / 1000)
-                if task_dto.expiryTime is not None
-                else None,
                 is_deleted=task_dto.isDeleted,
                 version=task_dto.version,
             )

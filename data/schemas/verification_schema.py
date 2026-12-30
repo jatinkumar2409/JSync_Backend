@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from data.models.verification_token_model import VerificationTokenPurpose
 
@@ -16,7 +16,8 @@ class VerifyTokenAndSignUpRequest(BaseModel):
     token: str
     name: str
     password: str
-    fcm_token: str | None = None
+    fcm_token: str = Field(..., min_length=1)
+    device_id: str = Field(..., min_length=1)
 
 
 class ResetPasswordRequest(BaseModel):

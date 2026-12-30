@@ -6,7 +6,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from data.helpers.db import AsyncSessionLocal
-from data.helpers.exceptions import RepoException
+from data.helpers.exceptions import FcmTokenConflictException, RepoException
 from data.models.fcm_token_model import FcmToken
 from domain.repos.auth.FcmTokenRepository import FcmTokenRepository
 
@@ -15,7 +15,11 @@ logger = logging.getLogger(__name__)
 
 class FcmTokenRepositoryImpl(FcmTokenRepository):
     async def save_fcm_token(
-        self, user_id: str, fcm_token: str, session: Optional[Any] = None
+        self,
+        user_id: str,
+        fcm_token: str,
+        device_id: str,
+        session: Optional[Any] = None,
     ):
         print(
             f"[FcmTokenRepo] save_fcm_token called: user_id={user_id}, fcm_token={fcm_token}"
@@ -24,58 +28,76 @@ class FcmTokenRepositoryImpl(FcmTokenRepository):
 
         if session is not None:
             try:
-                existing = await session.execute(
-                    select(FcmToken).where(FcmToken.fcm_token == fcm_token)
+                return await self._save_fcm_token(
+                    session, user_id, fcm_token, device_id
                 )
-                token_obj = existing.scalar_one_or_none()
-                if token_obj is not None:
-                    token_obj.user_id = user_id
-                    token_obj.updated_at = datetime.utcnow()
-                else:
-                    token_obj = FcmToken(
-                        fcm_token=fcm_token,
-                        user_id=user_id,
-                        created_at=datetime.utcnow(),
-                        updated_at=datetime.utcnow(),
-                    )
-                    session.add(token_obj)
-                await session.flush()
-                await session.refresh(token_obj)
-                return token_obj
-            except SQLAlchemyError as e:
+            except SQLAlchemyError as exc:
                 logger.error(
-                    f"Error saving FCM token for user_id={user_id}: {e}",
+                    "Error saving FCM token for user_id=%s, device_id=%s: %s",
+                    user_id,
+                    device_id,
+                    exc,
                     exc_info=True,
                 )
-                raise RepoException(str(e))
+                raise RepoException(str(exc)) from exc
 
         async with AsyncSessionLocal() as db:
             try:
                 async with db.begin():
-                    existing = await db.execute(
-                        select(FcmToken).where(FcmToken.fcm_token == fcm_token)
+                    token_obj = await self._save_fcm_token(
+                        db, user_id, fcm_token, device_id
                     )
-                    token_obj = existing.scalar_one_or_none()
-                    if token_obj is not None:
-                        token_obj.user_id = user_id
-                        token_obj.updated_at = datetime.utcnow()
-                    else:
-                        token_obj = FcmToken(
-                            fcm_token=fcm_token,
-                            user_id=user_id,
-                            created_at=datetime.utcnow(),
-                            updated_at=datetime.utcnow(),
-                        )
-                        db.add(token_obj)
                 await db.refresh(token_obj)
                 return token_obj
-            except SQLAlchemyError as e:
-                print(f"[FcmTokenRepo] Error saving FCM token: {e}")
+            except FcmTokenConflictException:
+                raise
+            except SQLAlchemyError as exc:
+                print(f"[FcmTokenRepo] Error saving FCM token: {exc}")
                 logger.error(
-                    f"Error saving FCM token for user_id={user_id}: {e}",
+                    "Error saving FCM token for user_id=%s, device_id=%s: %s",
+                    user_id,
+                    device_id,
+                    exc,
                     exc_info=True,
                 )
-                raise RepoException(str(e))
+                raise RepoException(str(exc)) from exc
+
+    async def _save_fcm_token(
+        self,
+        session: Any,
+        user_id: str,
+        fcm_token: str,
+        device_id: str,
+    ) -> FcmToken:
+        token_result = await session.execute(
+            select(FcmToken).where(FcmToken.fcm_token == fcm_token)
+        )
+        token_obj = token_result.scalar_one_or_none()
+        if token_obj is not None and token_obj.device_id != device_id:
+            raise FcmTokenConflictException()
+
+        device_result = await session.execute(
+            select(FcmToken).where(FcmToken.device_id == device_id)
+        )
+        token_obj = device_result.scalar_one_or_none()
+        now = datetime.utcnow()
+        if token_obj is None:
+            token_obj = FcmToken(
+                device_id=device_id,
+                fcm_token=fcm_token,
+                user_id=user_id,
+                created_at=now,
+                updated_at=now,
+            )
+            session.add(token_obj)
+        else:
+            token_obj.fcm_token = fcm_token
+            token_obj.user_id = user_id
+            token_obj.updated_at = now
+
+        await session.flush()
+        await session.refresh(token_obj)
+        return token_obj
 
     async def delete_fcm_token(
         self, fcm_token: str, session: Optional[Any] = None
@@ -89,8 +111,8 @@ class FcmTokenRepositoryImpl(FcmTokenRepository):
                     delete(FcmToken).where(FcmToken.fcm_token == fcm_token)
                 )
                 return
-            except SQLAlchemyError as e:
-                raise RepoException(str(e))
+            except SQLAlchemyError as exc:
+                raise RepoException(str(exc)) from exc
 
         async with AsyncSessionLocal() as db:
             try:
@@ -98,9 +120,9 @@ class FcmTokenRepositoryImpl(FcmTokenRepository):
                     await db.execute(
                         delete(FcmToken).where(FcmToken.fcm_token == fcm_token)
                     )
-            except SQLAlchemyError as e:
-                print(f"[FcmTokenRepo] Error deleting FCM token: {e}")
-                raise RepoException(str(e))
+            except SQLAlchemyError as exc:
+                print(f"[FcmTokenRepo] Error deleting FCM token: {exc}")
+                raise RepoException(str(exc)) from exc
 
     async def get_user_fcm_tokens(
         self, user_id: str, session: Optional[Any] = None
@@ -111,8 +133,8 @@ class FcmTokenRepositoryImpl(FcmTokenRepository):
                     select(FcmToken.fcm_token).where(FcmToken.user_id == user_id)
                 )
                 return list(result.scalars().all())
-            except SQLAlchemyError as e:
-                raise RepoException(str(e))
+            except SQLAlchemyError as exc:
+                raise RepoException(str(exc)) from exc
 
         async with AsyncSessionLocal() as db:
             try:
@@ -122,6 +144,6 @@ class FcmTokenRepositoryImpl(FcmTokenRepository):
                 tokens = list(result.scalars().all())
                 print(f"[FcmTokenRepo] Found {len(tokens)} tokens for user_id={user_id}")
                 return tokens
-            except SQLAlchemyError as e:
-                print(f"[FcmTokenRepo] Error getting FCM tokens: {e}")
-                raise RepoException(str(e))
+            except SQLAlchemyError as exc:
+                print(f"[FcmTokenRepo] Error getting FCM tokens: {exc}")
+                raise RepoException(str(exc)) from exc

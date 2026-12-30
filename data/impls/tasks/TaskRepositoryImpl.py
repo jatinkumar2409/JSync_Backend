@@ -76,11 +76,11 @@ class TaskRepositoryImpl(TaskRepository):
                         due_at=task.due_at,
                         type=task.type,
                         priority=task.priority,
+                        color=task.color,
                         has_done=task.has_done,
                         tags=task.tags,
                         is_deleted=task.is_deleted,
                         belongs_to_date=task.belongs_to_date,
-                        expiry_time=task.expiry_time,
                         version=task.version,
                     )
                 )

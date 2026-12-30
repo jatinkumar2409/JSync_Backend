@@ -33,30 +33,41 @@ class NotificationService:
 
         self._initialize_firebase()
 
-        tokens = []
+        recipients = []
         for user_id in dict.fromkeys(user_ids):
             user_tokens = await self.fcm_token_repo.get_user_fcm_tokens(user_id)
-            tokens.extend(token for token in user_tokens if token)
+            recipients.extend(
+                (user_id, token) for token in user_tokens if token
+            )
 
-        if not tokens:
+        if not recipients:
             return {"success": 0, "failure": 0}
 
         from firebase_admin import messaging
 
-        string_data = {str(key): str(value) for key, value in (data or {}).items()}
+        base_data = {str(key): str(value) for key, value in (data or {}).items()}
         loop = asyncio.get_running_loop()
 
-        def send(token: str) -> bool:
+        def send(user_id: str, token: str) -> bool:
+            message_data = {
+                **base_data,
+                "title": title,
+                "description": description,
+                "userId": user_id,
+            }
             message = messaging.Message(
                 token=token,
-                notification=messaging.Notification(title=title, body=description),
-                data=string_data,
+                data=message_data,
+                android=messaging.AndroidConfig(priority="high"),
             )
             messaging.send(message)
             return True
 
         results = await asyncio.gather(
-            *(loop.run_in_executor(None, send, token) for token in dict.fromkeys(tokens)),
+            *(
+                loop.run_in_executor(None, send, user_id, token)
+                for user_id, token in recipients
+            ),
             return_exceptions=True,
         )
         success = sum(result is True for result in results)

@@ -8,9 +8,13 @@ from data.helpers.db import Base
 class FcmToken(Base):
     __tablename__ = "fcm_tokens"
 
-    fcm_token = Column(
+    device_id = Column(
         String,
         primary_key=True,
+        nullable=False,
+    )
+    fcm_token = Column(
+        String,
         nullable=False,
         unique=True,
         index=True,

@@ -28,6 +28,7 @@ class DeleteTaskForRoomUseCase:
                 createdBy="",
                 type=0,
                 priority=0,
+                color=0,
                 hasDone=False,
                 tags="",
                 version=expected_version,

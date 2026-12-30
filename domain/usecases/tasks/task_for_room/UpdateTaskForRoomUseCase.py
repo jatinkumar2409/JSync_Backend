@@ -24,11 +24,6 @@ class UpdateTaskForRoomUseCase:
                 if task_dto.dueAt
                 else None
             )
-            expiry_dt = (
-                datetime.fromtimestamp(task_dto.expiryTime / 1000)
-                if task_dto.expiryTime
-                else None
-            )
             belongs_dt = (
                 datetime.fromtimestamp(task_dto.belongsToDate / 1000)
                 if task_dto.belongsToDate
@@ -44,12 +39,12 @@ class UpdateTaskForRoomUseCase:
                 due_at=due_at_dt,
                 type=task_dto.type,
                 priority=task_dto.priority,
+                color=task_dto.color,
                 has_done=task_dto.hasDone,
                 tags=task_dto.tags,
                 updated_at=datetime.utcnow(),
                 version=task_dto.version,
                 belongs_to_date=belongs_dt,
-                expiry_time=expiry_dt,
                 is_deleted=task_dto.isDeleted,
             )
             await self.repo.update_task_for_room(task_for_room)

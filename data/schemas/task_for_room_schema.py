@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from data.schemas.task_for_room_assignee_schema import TaskForRoomAssigneeDto
 
@@ -14,12 +14,12 @@ class TaskForRoomDto(BaseModel):
     dueAt: Optional[int] = None
     type: int
     priority: int
+    color: int = Field(..., ge=0, le=5)
     hasDone: bool
     tags: str
     updatedAt: int = 0
     version: int
     belongsToDate: int = 0
-    expiryTime: Optional[int] = None
     isDeleted: bool = False
 
     @classmethod
@@ -33,6 +33,7 @@ class TaskForRoomDto(BaseModel):
             dueAt=int(task.due_at.timestamp() * 1000) if task.due_at else None,
             type=task.type,
             priority=task.priority,
+            color=task.color,
             hasDone=task.has_done,
             tags=task.tags,
             updatedAt=int(task.updated_at.timestamp() * 1000)
@@ -42,9 +43,6 @@ class TaskForRoomDto(BaseModel):
             belongsToDate=int(task.belongs_to_date.timestamp() * 1000)
             if task.belongs_to_date
             else 0,
-            expiryTime=int(task.expiry_time.timestamp() * 1000)
-            if task.expiry_time
-            else None,
             isDeleted=task.is_deleted,
         )
 

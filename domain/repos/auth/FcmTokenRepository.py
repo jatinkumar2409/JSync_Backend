@@ -5,7 +5,11 @@ from typing import Any, Optional
 class FcmTokenRepository(ABC):
     @abstractmethod
     async def save_fcm_token(
-        self, user_id: str, fcm_token: str, session: Optional[Any] = None
+        self,
+        user_id: str,
+        fcm_token: str,
+        device_id: str,
+        session: Optional[Any] = None,
     ):
         pass
 

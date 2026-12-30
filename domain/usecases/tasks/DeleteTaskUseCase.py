@@ -23,6 +23,7 @@ class DeleteTaskUseCase:
                 userId=user_id,
                 type=0,
                 priority=0,
+                color=0,
                 isDeleted=True,
                 version=expected_version,
             )
