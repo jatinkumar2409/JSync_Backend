@@ -37,7 +37,7 @@ async def add_task_completion_for_room(
     try:
         token = request.headers.get("Authorization")
         payload = verify_token(token_with_scheme=token, token_type="access")
-        await usecase.execute(task_completion_dto)
+        await usecase.execute(task_completion_dto, user_id=payload["id"])
         return {"success": True}
     except StaleTaskCompletionForRoom as e:
         raise HTTPException(
@@ -46,6 +46,8 @@ async def add_task_completion_for_room(
         )
     except TokenExpiredException as e:
         raise HTTPException(status_code=401, detail=str(e))
+    except UseCaseException as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -62,7 +64,7 @@ async def delete_task_completion_for_room(
     try:
         token = request.headers.get("Authorization")
         payload = verify_token(token_with_scheme=token, token_type="access")
-        await usecase.execute(task_id, version)
+        await usecase.execute(task_id, version, user_id=payload["id"])
         return {"success": True}
     except StaleTaskCompletionForRoom as e:
         raise HTTPException(
@@ -71,6 +73,8 @@ async def delete_task_completion_for_room(
         )
     except TokenExpiredException as e:
         raise HTTPException(status_code=401, detail=str(e))
+    except UseCaseException as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

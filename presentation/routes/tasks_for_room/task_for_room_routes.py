@@ -384,15 +384,17 @@ async def add_task_for_room(
     try:
         token = request.headers.get("Authorization")
         payload = verify_token(token_with_scheme=token, token_type="access")
-        await usecase.execute(task_dto)
+        await usecase.execute(task_dto, user_id=payload["id"])
         return {"success": True}
     except StaleTaskForRoom as e:
         raise HTTPException(
             status_code=409,
             detail={"error": str(e), "data": jsonable_encoder(e.data)},
         )
-    except TokenExpiredException as e:
+    except (TokenExpiredException, TokenValidationException) as e:
         raise HTTPException(status_code=401, detail=str(e))
+    except UseCaseException as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -406,15 +408,17 @@ async def update_task_for_room(
     try:
         token = request.headers.get("Authorization")
         payload = verify_token(token_with_scheme=token, token_type="access")
-        await usecase.execute(task_dto)
+        await usecase.execute(task_dto, user_id=payload["id"])
         return {"success": True}
     except StaleTaskForRoom as e:
         raise HTTPException(
             status_code=409,
             detail={"error": str(e), "data": jsonable_encoder(e.data)},
         )
-    except TokenExpiredException as e:
+    except (TokenExpiredException, TokenValidationException) as e:
         raise HTTPException(status_code=401, detail=str(e))
+    except UseCaseException as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -430,15 +434,19 @@ async def delete_task_for_room(
     try:
         token = request.headers.get("Authorization")
         payload = verify_token(token_with_scheme=token, token_type="access")
-        await usecase.execute(room_id, task_for_room_id, version)
+        await usecase.execute(
+            room_id, task_for_room_id, version, user_id=payload["id"]
+        )
         return {"success": True}
     except StaleTaskForRoom as e:
         raise HTTPException(
             status_code=409,
             detail={"error": str(e), "data": jsonable_encoder(e.data)},
         )
-    except TokenExpiredException as e:
+    except (TokenExpiredException, TokenValidationException) as e:
         raise HTTPException(status_code=401, detail=str(e))
+    except UseCaseException as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -499,10 +507,12 @@ async def assign_user_to_task(
     try:
         token = request.headers.get("Authorization")
         payload = verify_token(token_with_scheme=token, token_type="access")
-        await usecase.execute(assignment_dto)
+        await usecase.execute(assignment_dto, user_id=payload["id"])
         return {"success": True}
-    except TokenExpiredException as e:
+    except (TokenExpiredException, TokenValidationException) as e:
         raise HTTPException(status_code=401, detail=str(e))
+    except UseCaseException as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -525,8 +535,10 @@ async def remove_task_assignment(
             removed_by=payload["id"],
         )
         return {"success": True}
-    except TokenExpiredException as e:
+    except (TokenExpiredException, TokenValidationException) as e:
         raise HTTPException(status_code=401, detail=str(e))
+    except UseCaseException as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

@@ -147,6 +147,9 @@ class SyncDataUseCase:
                         taskRoomId=m.task_room_id,
                         isAdmin=m.isAdmin,
                         version=m.version,
+                        joinedAt=int(m.joinedAt.timestamp() * 1000)
+                        if m.joinedAt
+                        else None,
                         removedOn=int(m.removedOn.timestamp() * 1000)
                         if m.removedOn
                         else None,

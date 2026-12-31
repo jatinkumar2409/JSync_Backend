@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 
 from data.helpers.exceptions import StaleVersionException, UseCaseException
 from data.models.task_for_room_discussion_message_model import (
@@ -14,50 +15,35 @@ from domain.repos.tasks.ConnectionRepository import ConnectionRepository
 from domain.repos.tasks.TaskForRoomDiscussionMessageRepo import (
     TaskForRoomDiscussionMessageRepo,
 )
-from domain.repos.tasks.TaskForRoomRepo import TaskForRoomRepo
-from domain.repos.tasks.TaskRoomRepo import TaskRoomRepo
+from services.stale_updation_prevention_service import (
+    StaleUpdationPreventionService,
+)
 
 
 class UpdateTaskForRoomDiscussionMessageUseCase:
     def __init__(
         self,
         repo: TaskForRoomDiscussionMessageRepo,
-        task_for_room_repo: TaskForRoomRepo,
-        room_repo: TaskRoomRepo,
         conn_repo: ConnectionRepository,
+        stale_prevention_service: StaleUpdationPreventionService,
     ):
         self.repo = repo
-        self.task_for_room_repo = task_for_room_repo
-        self.room_repo = room_repo
         self.conn_repo = conn_repo
+        self.stale_prevention_service = stale_prevention_service
 
-    async def execute(self, discussion_dto: TaskForRoomDiscussionMessageDto):
+    async def execute(
+        self,
+        discussion_dto: TaskForRoomDiscussionMessageDto,
+        user_id: Optional[str] = None,
+    ):
         try:
-            existing_msg = await self.repo.get_discussion_message_by_id(
-                discussion_dto.id
+            acting_user_id = user_id or discussion_dto.memberId
+            ctx = await self.stale_prevention_service.validate_discussion_message(
+                user_id=acting_user_id,
+                message_id=discussion_dto.id,
             )
-            if existing_msg is None or existing_msg.is_deleted:
-                raise UseCaseException(
-                    "Discussion message does not exist or has been deleted"
-                )
-
-            task = await self.task_for_room_repo.get_task_by_id(
-                existing_msg.task_for_room_id
-            )
-            if task is None:
-                raise UseCaseException("Task does not exist or has been deleted")
-
-            is_member = await self.room_repo.is_user_member(
-                task.room_id, discussion_dto.memberId
-            )
-            if not is_member:
-                raise UseCaseException("User is not an active member of this room")
-
-            is_admin = await self.room_repo.is_user_admin(
-                task.room_id, discussion_dto.memberId
-            )
-            if existing_msg.member_id != discussion_dto.memberId and not is_admin:
-                raise UseCaseException("Not authorized to update this message")
+            existing_msg = ctx.message
+            task = ctx.task
 
             discussion_msg = TaskForRoomDiscussionMessage(
                 id=discussion_dto.id,
@@ -76,9 +62,7 @@ class UpdateTaskForRoomDiscussionMessageUseCase:
                     discussionMessage=discussion_dto,
                 ),
             )
-        except StaleVersionException:
-            raise
-        except UseCaseException:
+        except (StaleVersionException, UseCaseException):
             raise
         except Exception as e:
             raise UseCaseException(str(e))

@@ -17,6 +17,9 @@ from data.impls.tasks.TaskForRoomRepoImpl import TaskForRoomRepoImpl
 from data.impls.tasks.TaskRepositoryImpl import TaskRepositoryImpl
 from data.impls.tasks.TaskRoomRepoImpl import TaskRoomRepoImpl
 from services.email_verification_service import EmailVerificationService
+from services.stale_updation_prevention_service import (
+    StaleUpdationPreventionService,
+)
 from domain.usecases.auth.DeleteFcmTokenUseCase import DeleteFcmTokenUseCase
 from domain.usecases.auth.LogUserInUseCase import LogUserInUseCase
 from domain.usecases.auth.RegisterUserUseCase import RegisterUserUseCase
@@ -84,6 +87,10 @@ def get_email_verification_service(
     verification_token_repo=Depends(get_verification_token_repo),
 ):
     return EmailVerificationService(email_repo, verification_token_repo)
+
+
+def get_stale_updation_prevention_service():
+    return StaleUpdationPreventionService()
 
 
 def reset_password_use_case(
@@ -264,21 +271,23 @@ def remove_as_admin_use_case(
 
 def assign_user_to_task_use_case(
     repo=Depends(get_task_room_repo),
-    task_for_room_repo=Depends(get_task_for_room_repo),
     auth_repo=Depends(get_user_repo),
     conn_repo=Depends(get_task_connection_repo),
+    stale_prevention_service=Depends(get_stale_updation_prevention_service),
 ):
-    return AssignUserToTaskUseCase(repo, task_for_room_repo, auth_repo, conn_repo)
+    return AssignUserToTaskUseCase(
+        repo, auth_repo, conn_repo, stale_prevention_service
+    )
 
 
 def remove_task_assignment_use_case(
     repo=Depends(get_task_room_repo),
-    task_for_room_repo=Depends(get_task_for_room_repo),
     auth_repo=Depends(get_user_repo),
     conn_repo=Depends(get_task_connection_repo),
+    stale_prevention_service=Depends(get_stale_updation_prevention_service),
 ):
     return RemoveTaskAssignmentUseCase(
-        repo, task_for_room_repo, auth_repo, conn_repo
+        repo, auth_repo, conn_repo, stale_prevention_service
     )
 
 
@@ -316,18 +325,22 @@ def get_task_completions_use_case(repo=Depends(get_task_completion_repo)):
 
 def add_task_completion_for_room_use_case(
     repo=Depends(get_task_completion_for_room_repo),
-    task_for_room_repo=Depends(get_task_for_room_repo),
     conn_repo=Depends(get_task_connection_repo),
+    stale_prevention_service=Depends(get_stale_updation_prevention_service),
 ):
-    return AddTaskCompletionForRoomUseCase(repo, task_for_room_repo, conn_repo)
+    return AddTaskCompletionForRoomUseCase(
+        repo, conn_repo, stale_prevention_service
+    )
 
 
 def delete_task_completion_for_room_use_case(
     repo=Depends(get_task_completion_for_room_repo),
-    task_for_room_repo=Depends(get_task_for_room_repo),
     conn_repo=Depends(get_task_connection_repo),
+    stale_prevention_service=Depends(get_stale_updation_prevention_service),
 ):
-    return DeleteTaskCompletionForRoomUseCase(repo, task_for_room_repo, conn_repo)
+    return DeleteTaskCompletionForRoomUseCase(
+        repo, conn_repo, stale_prevention_service
+    )
 
 
 def get_task_completions_for_room_use_case(
@@ -355,25 +368,29 @@ def join_task_room_use_case(
 
 def add_task_for_room_use_case(
     repo=Depends(get_task_for_room_repo),
-    room_repo=Depends(get_task_room_repo),
     auth_repo=Depends(get_user_repo),
     conn_repo=Depends(get_task_connection_repo),
+    stale_prevention_service=Depends(get_stale_updation_prevention_service),
 ):
-    return AddTaskForRoomUseCase(repo, room_repo, auth_repo, conn_repo)
+    return AddTaskForRoomUseCase(
+        repo, auth_repo, conn_repo, stale_prevention_service
+    )
 
 
 def update_task_for_room_use_case(
     repo=Depends(get_task_for_room_repo),
     conn_repo=Depends(get_task_connection_repo),
+    stale_prevention_service=Depends(get_stale_updation_prevention_service),
 ):
-    return UpdateTaskForRoomUseCase(repo, conn_repo)
+    return UpdateTaskForRoomUseCase(repo, conn_repo, stale_prevention_service)
 
 
 def delete_task_for_room_use_case(
     repo=Depends(get_task_for_room_repo),
     conn_repo=Depends(get_task_connection_repo),
+    stale_prevention_service=Depends(get_stale_updation_prevention_service),
 ):
-    return DeleteTaskForRoomUseCase(repo, conn_repo)
+    return DeleteTaskForRoomUseCase(repo, conn_repo, stale_prevention_service)
 
 
 def get_tasks_for_room_use_case(
@@ -396,35 +413,33 @@ def get_task_for_room_discussion_message_repo():
 
 def add_task_for_room_discussion_message_use_case(
     repo=Depends(get_task_for_room_discussion_message_repo),
-    task_for_room_repo=Depends(get_task_for_room_repo),
     room_repo=Depends(get_task_room_repo),
     auth_repo=Depends(get_user_repo),
     conn_repo=Depends(get_task_connection_repo),
+    stale_prevention_service=Depends(get_stale_updation_prevention_service),
 ):
     return AddTaskForRoomDiscussionMessageUseCase(
-        repo, task_for_room_repo, room_repo, auth_repo, conn_repo
+        repo, room_repo, auth_repo, conn_repo, stale_prevention_service
     )
 
 
 def update_task_for_room_discussion_message_use_case(
     repo=Depends(get_task_for_room_discussion_message_repo),
-    task_for_room_repo=Depends(get_task_for_room_repo),
-    room_repo=Depends(get_task_room_repo),
     conn_repo=Depends(get_task_connection_repo),
+    stale_prevention_service=Depends(get_stale_updation_prevention_service),
 ):
     return UpdateTaskForRoomDiscussionMessageUseCase(
-        repo, task_for_room_repo, room_repo, conn_repo
+        repo, conn_repo, stale_prevention_service
     )
 
 
 def delete_task_for_room_discussion_message_use_case(
     repo=Depends(get_task_for_room_discussion_message_repo),
-    task_for_room_repo=Depends(get_task_for_room_repo),
-    room_repo=Depends(get_task_room_repo),
     conn_repo=Depends(get_task_connection_repo),
+    stale_prevention_service=Depends(get_stale_updation_prevention_service),
 ):
     return DeleteTaskForRoomDiscussionMessageUseCase(
-        repo, task_for_room_repo, room_repo, conn_repo
+        repo, conn_repo, stale_prevention_service
     )
 
 

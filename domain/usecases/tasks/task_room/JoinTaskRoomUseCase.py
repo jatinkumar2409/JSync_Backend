@@ -52,11 +52,16 @@ class JoinTaskRoomUseCase:
                 raise UseCaseException("Invalid password")
 
             # 3. Add joining member to room
+            existing_member = await self.room_repo.get_task_room_member(
+                room_id=room_id, member_id=user_id
+            )
             member = TaskRoomMember(
                 member_id=user_id,
                 task_room_id=room_id,
                 isAdmin=False,
-                version=1,
+                version=existing_member.version + 1
+                if existing_member is not None and existing_member.removedOn is not None
+                else 1,
                 removedOn=None,
             )
             await self.room_repo.save_task_room_member(member)
@@ -64,7 +69,13 @@ class JoinTaskRoomUseCase:
             # Broadcast join event to other room members
             if self.conn_repo is not None:
                 member_dto = TaskRoomMemberDto(
-                    memberId=user_id, taskRoomId=room_id, isAdmin=False, version=1
+                    memberId=user_id,
+                    taskRoomId=room_id,
+                    isAdmin=False,
+                    version=member.version,
+                    joinedAt=int(member.joinedAt.timestamp() * 1000)
+                    if member.joinedAt
+                    else None,
                 )
                 await self.conn_repo.broadcast_to_room(
                     room_id,
@@ -97,6 +108,9 @@ class JoinTaskRoomUseCase:
                         taskRoomId=m.task_room_id,
                         isAdmin=m.isAdmin,
                         version=m.version,
+                        joinedAt=int(m.joinedAt.timestamp() * 1000)
+                        if m.joinedAt
+                        else None,
                         removedOn=int(m.removedOn.timestamp() * 1000)
                         if m.removedOn
                         else None,
@@ -122,6 +136,7 @@ class JoinTaskRoomUseCase:
                         taskRoomId=room_id,
                         isAdmin=True,
                         version=1,
+                        joinedAt=None,
                         removedOn=None,
                     )
                     creator_user_dto = User_Schema(

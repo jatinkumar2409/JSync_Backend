@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime
+from typing import Optional
 
 from data.helpers.exceptions import RepoException, UseCaseException
 from data.models.task_for_room_assignee_model import TaskForRoomAssignee
@@ -7,9 +8,11 @@ from data.schemas.task_for_room_assignee_schema import TaskForRoomAssigneeDto
 from data.schemas.websocket_message import AssignTaskMessage
 from domain.repos.auth.AuthRepository import AuthRepository
 from domain.repos.tasks.ConnectionRepository import ConnectionRepository
-from domain.repos.tasks.TaskForRoomRepo import TaskForRoomRepo
 from domain.repos.tasks.TaskRoomRepo import TaskRoomRepo
 from services.notification_service import send_notification_to_user
+from services.stale_updation_prevention_service import (
+    StaleUpdationPreventionService,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -18,17 +21,28 @@ class AssignUserToTaskUseCase:
     def __init__(
         self,
         repo: TaskRoomRepo,
-        task_for_room_repo: TaskForRoomRepo,
         auth_repo: AuthRepository,
         conn_repo: ConnectionRepository,
+        stale_prevention_service: StaleUpdationPreventionService,
     ):
         self.repo = repo
-        self.task_for_room_repo = task_for_room_repo
         self.auth_repo = auth_repo
         self.conn_repo = conn_repo
+        self.stale_prevention_service = stale_prevention_service
 
-    async def execute(self, assignment_dto: TaskForRoomAssigneeDto):
+    async def execute(
+        self,
+        assignment_dto: TaskForRoomAssigneeDto,
+        user_id: Optional[str] = None,
+    ):
         try:
+            acting_user_id = user_id or assignment_dto.assignerId
+            ctx = await self.stale_prevention_service.validate_task_change(
+                user_id=acting_user_id,
+                room_id=assignment_dto.roomId,
+                task_id=assignment_dto.taskForRoomId,
+            )
+
             assignment = TaskForRoomAssignee(
                 room_id=assignment_dto.roomId,
                 task_for_room_id=assignment_dto.taskForRoomId,
@@ -48,14 +62,11 @@ class AssignUserToTaskUseCase:
             # Send Push Notification to Assignee
             if assignment_dto.assigneeId != assignment_dto.assignerId:
                 try:
-                    task_room = await self.repo.get_task_room(assignment_dto.roomId)
-                    if task_room:
-                        title = task_room.title
-                    else:
-                        task = await self.task_for_room_repo.get_task_by_id(
-                            assignment_dto.taskForRoomId
-                        )
-                        title = task.task_name if task else "Task Assignment"
+                    title = (
+                        ctx.room.title
+                        if ctx.room
+                        else (ctx.task.task_name if ctx.task else "Task Assignment")
+                    )
 
                     assigner_user = await self.auth_repo.get_user_by_id(
                         assignment_dto.assignerId
@@ -77,6 +88,8 @@ class AssignUserToTaskUseCase:
                     )
                 except Exception as ne:
                     logger.error(f"Failed to send assignment push notification: {ne}")
+        except UseCaseException:
+            raise
         except RepoException as e:
             raise UseCaseException(str(e))
         except Exception as e:

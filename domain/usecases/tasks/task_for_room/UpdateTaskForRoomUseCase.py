@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 
 from data.helpers.exceptions import RepoException, StaleVersionException, UseCaseException
 from data.models.task_for_room_model import TaskForRoom
@@ -6,6 +7,9 @@ from data.schemas.task_for_room_schema import TaskForRoomDto
 from data.schemas.websocket_message import UpdateTaskForRoomMessage
 from domain.repos.tasks.ConnectionRepository import ConnectionRepository
 from domain.repos.tasks.TaskForRoomRepo import TaskForRoomRepo
+from services.stale_updation_prevention_service import (
+    StaleUpdationPreventionService,
+)
 
 
 class UpdateTaskForRoomUseCase:
@@ -13,12 +17,25 @@ class UpdateTaskForRoomUseCase:
         self,
         repo: TaskForRoomRepo,
         conn_repo: ConnectionRepository,
+        stale_prevention_service: StaleUpdationPreventionService,
     ):
         self.repo = repo
         self.conn_repo = conn_repo
+        self.stale_prevention_service = stale_prevention_service
 
-    async def execute(self, task_dto: TaskForRoomDto):
+    async def execute(
+        self,
+        task_dto: TaskForRoomDto,
+        user_id: Optional[str] = None,
+    ):
         try:
+            acting_user_id = user_id or task_dto.createdBy
+            await self.stale_prevention_service.validate_task_change(
+                user_id=acting_user_id,
+                room_id=task_dto.roomId,
+                task_id=task_dto.id,
+            )
+
             due_at_dt = (
                 datetime.fromtimestamp(task_dto.dueAt / 1000)
                 if task_dto.dueAt
@@ -54,7 +71,7 @@ class UpdateTaskForRoomUseCase:
                     taskRoomId=task_dto.roomId, task=task_dto
                 ),
             )
-        except StaleVersionException:
+        except (StaleVersionException, UseCaseException):
             raise
         except RepoException as e:
             raise UseCaseException(str(e))

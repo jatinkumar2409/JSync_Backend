@@ -347,7 +347,9 @@ class ConnectionRepoImpl(ConnectionRepository):
                     if add_task_for_room_use_case is not None and isinstance(
                         msg.task, TaskForRoomDto
                     ):
-                        await add_task_for_room_use_case.execute(msg.task)
+                        await add_task_for_room_use_case.execute(
+                            msg.task, user_id=user_id
+                        )
                     await self._broadcast_to_members(member_ids, msg)
 
                 case "update_task_for_room":
@@ -362,7 +364,9 @@ class ConnectionRepoImpl(ConnectionRepository):
                     if update_task_for_room_use_case is not None and isinstance(
                         msg.task, TaskForRoomDto
                     ):
-                        await update_task_for_room_use_case.execute(msg.task)
+                        await update_task_for_room_use_case.execute(
+                            msg.task, user_id=user_id
+                        )
                     await self._broadcast_to_members(member_ids, msg)
 
                 case "delete_task_for_room":
@@ -376,7 +380,10 @@ class ConnectionRepoImpl(ConnectionRepository):
                     )
                     if delete_task_for_room_use_case is not None:
                         await delete_task_for_room_use_case.execute(
-                            msg.task.id, msg.task.version
+                            msg.task.roomId,
+                            msg.task.id,
+                            msg.task.version,
+                            user_id=user_id,
                         )
                     await self._broadcast_to_members(member_ids, msg)
 
@@ -388,7 +395,7 @@ class ConnectionRepoImpl(ConnectionRepository):
                     member_ids = await self._get_room_members(msg.taskRoomId)
                     if add_task_completion_for_room_use_case is not None:
                         await add_task_completion_for_room_use_case.execute(
-                            msg.taskCompletion
+                            msg.taskCompletion, user_id=user_id
                         )
                     await self._broadcast_to_members(member_ids, msg)
 
@@ -401,7 +408,9 @@ class ConnectionRepoImpl(ConnectionRepository):
                     member_ids = await self._get_room_members(msg.taskRoomId)
                     if delete_task_completion_for_room_use_case is not None:
                         await delete_task_completion_for_room_use_case.execute(
-                            msg.taskCompletion.taskId, msg.taskCompletion.version
+                            msg.taskCompletion.taskId,
+                            msg.taskCompletion.version,
+                            user_id=user_id,
                         )
                     await self._broadcast_to_members(member_ids, msg)
 
@@ -417,7 +426,7 @@ class ConnectionRepoImpl(ConnectionRepository):
                         is not None
                     ):
                         await add_task_for_room_discussion_message_use_case.execute(
-                            msg.discussionMessage
+                            msg.discussionMessage, user_id=user_id
                         )
 
                 case (
@@ -432,7 +441,7 @@ class ConnectionRepoImpl(ConnectionRepository):
                         is not None
                     ):
                         await update_task_for_room_discussion_message_use_case.execute(
-                            msg.discussionMessage
+                            msg.discussionMessage, user_id=user_id
                         )
 
                 case (
@@ -449,6 +458,7 @@ class ConnectionRepoImpl(ConnectionRepository):
                         await delete_task_for_room_discussion_message_use_case.execute(
                             msg.discussionMessage.id,
                             msg.discussionMessage.version,
+                            user_id=user_id,
                         )
 
                 # -------------------------------------------------------------
@@ -458,7 +468,9 @@ class ConnectionRepoImpl(ConnectionRepository):
                     msg = AssignTaskMessage.model_validate(message)
                     member_ids = await self._get_room_members(msg.taskRoomId)
                     if assign_user_to_task_use_case is not None:
-                        await assign_user_to_task_use_case.execute(msg.assignment)
+                        await assign_user_to_task_use_case.execute(
+                            msg.assignment, user_id=user_id
+                        )
                     await self._broadcast_to_members(member_ids, msg)
 
                 case "unassign_task":

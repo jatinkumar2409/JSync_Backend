@@ -24,7 +24,19 @@ class AddTaskRoomMemberUseCase:
                 version=member_dto.version,
                 removedOn=None,
             )
-            await self.repo.save_task_room_member(task_room_member)
+            saved_member = await self.repo.save_task_room_member(task_room_member)
+            member_dto = TaskRoomMemberDto(
+                memberId=saved_member.member_id,
+                taskRoomId=saved_member.task_room_id,
+                isAdmin=saved_member.isAdmin,
+                version=saved_member.version,
+                joinedAt=int(saved_member.joinedAt.timestamp() * 1000)
+                if saved_member.joinedAt
+                else None,
+                removedOn=int(saved_member.removedOn.timestamp() * 1000)
+                if saved_member.removedOn
+                else None,
+            )
             await self.conn_repo.broadcast_to_room(
                 member_dto.taskRoomId,
                 AddMemberToRoomMessage(

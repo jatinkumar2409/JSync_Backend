@@ -5,9 +5,11 @@ from data.helpers.exceptions import RepoException, UseCaseException
 from data.schemas.websocket_message import UnassignTaskMessage
 from domain.repos.auth.AuthRepository import AuthRepository
 from domain.repos.tasks.ConnectionRepository import ConnectionRepository
-from domain.repos.tasks.TaskForRoomRepo import TaskForRoomRepo
 from domain.repos.tasks.TaskRoomRepo import TaskRoomRepo
 from services.notification_service import send_notification_to_user
+from services.stale_updation_prevention_service import (
+    StaleUpdationPreventionService,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -16,14 +18,14 @@ class RemoveTaskAssignmentUseCase:
     def __init__(
         self,
         repo: TaskRoomRepo,
-        task_for_room_repo: TaskForRoomRepo,
         auth_repo: AuthRepository,
         conn_repo: ConnectionRepository,
+        stale_prevention_service: StaleUpdationPreventionService,
     ):
         self.repo = repo
-        self.task_for_room_repo = task_for_room_repo
         self.auth_repo = auth_repo
         self.conn_repo = conn_repo
+        self.stale_prevention_service = stale_prevention_service
 
     async def execute(
         self,
@@ -33,6 +35,12 @@ class RemoveTaskAssignmentUseCase:
         removed_by: Optional[str] = None,
     ):
         try:
+            ctx = await self.stale_prevention_service.validate_task_change(
+                user_id=removed_by or "",
+                room_id=room_id,
+                task_id=task_for_room_id,
+            )
+
             await self.repo.remove_task_assignment(
                 room_id, task_for_room_id, assignee_id
             )
@@ -49,14 +57,11 @@ class RemoveTaskAssignmentUseCase:
             # Send Push Notification to the unassigned user
             if removed_by != assignee_id:
                 try:
-                    task_room = await self.repo.get_task_room(room_id)
-                    if task_room:
-                        title = task_room.title
-                    else:
-                        task = await self.task_for_room_repo.get_task_by_id(
-                            task_for_room_id
-                        )
-                        title = task.task_name if task else "Task Unassigned"
+                    title = (
+                        ctx.room.title
+                        if ctx.room
+                        else (ctx.task.task_name if ctx.task else "Task Unassigned")
+                    )
 
                     remover = (
                         await self.auth_repo.get_user_by_id(removed_by)
@@ -82,6 +87,8 @@ class RemoveTaskAssignmentUseCase:
                     logger.error(
                         f"Failed to send unassignment push notification: {ne}"
                     )
+        except UseCaseException:
+            raise
         except RepoException as e:
             raise UseCaseException(str(e))
         except Exception as e:

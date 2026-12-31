@@ -40,6 +40,9 @@ class LeaveGroupUseCase:
                     taskRoomId=member.task_room_id,
                     isAdmin=member.isAdmin,
                     version=member.version,
+                    joinedAt=int(member.joinedAt.timestamp() * 1000)
+                    if member.joinedAt
+                    else None,
                     removedOn=int(member.removedOn.timestamp() * 1000)
                     if member.removedOn
                     else None,

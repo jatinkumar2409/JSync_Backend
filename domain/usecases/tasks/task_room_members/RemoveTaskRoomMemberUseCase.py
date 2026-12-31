@@ -18,11 +18,19 @@ class RemoveTaskRoomMemberUseCase:
         self, member_id: str, task_room_id: str, expected_version: int
     ):
         try:
+            member = await self.repo.get_task_room_member(
+                room_id=task_room_id, member_id=member_id
+            )
             await self.repo.remove_task_room_member(
                 member_id, task_room_id, expected_version
             )
             member_dto = TaskRoomMemberDto(
-                memberId=member_id, taskRoomId=task_room_id, version=expected_version
+                memberId=member_id,
+                taskRoomId=task_room_id,
+                version=expected_version,
+                joinedAt=int(member.joinedAt.timestamp() * 1000)
+                if member and member.joinedAt
+                else None,
             )
             await self.conn_repo.broadcast_to_room(
                 task_room_id,

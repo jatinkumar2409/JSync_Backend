@@ -178,6 +178,9 @@ class TaskRoomRepoImpl(TaskRoomRepo):
                         raise StaleTaskRoomMember(
                             task_room_member=existing_member_data
                         )
+                    task_room_member.joinedAt = datetime.now(
+                        timezone.utc
+                    ).replace(tzinfo=None)
                     result = await db.execute(
                         update(TaskRoomMember)
                         .where(
@@ -188,6 +191,7 @@ class TaskRoomRepoImpl(TaskRoomRepo):
                         )
                         .values(
                             isAdmin=task_room_member.isAdmin,
+                            joinedAt=task_room_member.joinedAt,
                             removedOn=None,
                             version=task_room_member.version,
                         )
@@ -342,6 +346,20 @@ class TaskRoomRepoImpl(TaskRoomRepo):
                 return result.scalar_one_or_none()
             except Exception as e:
                 logger.exception("Failed to get task room")
+                raise RepoException(str(e))
+
+    async def get_task_room_member(self, room_id: str, member_id: str):
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    select(TaskRoomMember).where(
+                        TaskRoomMember.task_room_id == room_id,
+                        TaskRoomMember.member_id == member_id,
+                    )
+                )
+                return result.scalar_one_or_none()
+            except Exception as e:
+                logger.exception("Failed to get task room member")
                 raise RepoException(str(e))
 
     async def is_user_admin(self, room_id: str, user_id: str) -> bool:

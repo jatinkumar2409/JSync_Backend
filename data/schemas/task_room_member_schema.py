@@ -8,4 +8,5 @@ class TaskRoomMemberDto(BaseModel):
     taskRoomId: str
     isAdmin: bool = False
     version: int
+    joinedAt: Optional[int] = None
     removedOn: Optional[int] = None

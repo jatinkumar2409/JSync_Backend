@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime
+from typing import Optional
 
 from data.helpers.exceptions import StaleVersionException, UseCaseException
 from data.models.task_for_room_discussion_message_model import (
@@ -14,11 +15,13 @@ from domain.repos.tasks.ConnectionRepository import ConnectionRepository
 from domain.repos.tasks.TaskForRoomDiscussionMessageRepo import (
     TaskForRoomDiscussionMessageRepo,
 )
-from domain.repos.tasks.TaskForRoomRepo import TaskForRoomRepo
 from domain.repos.tasks.TaskRoomRepo import TaskRoomRepo
 from services.notification_service import (
     send_notification_to_user,
     send_notification_to_users,
+)
+from services.stale_updation_prevention_service import (
+    StaleUpdationPreventionService,
 )
 
 logger = logging.getLogger(__name__)
@@ -28,30 +31,30 @@ class AddTaskForRoomDiscussionMessageUseCase:
     def __init__(
         self,
         repo: TaskForRoomDiscussionMessageRepo,
-        task_for_room_repo: TaskForRoomRepo,
         room_repo: TaskRoomRepo,
         auth_repo: AuthRepository,
         conn_repo: ConnectionRepository,
+        stale_prevention_service: StaleUpdationPreventionService,
     ):
         self.repo = repo
-        self.task_for_room_repo = task_for_room_repo
         self.room_repo = room_repo
         self.auth_repo = auth_repo
         self.conn_repo = conn_repo
+        self.stale_prevention_service = stale_prevention_service
 
-    async def execute(self, discussion_dto: TaskForRoomDiscussionMessageDto):
+    async def execute(
+        self,
+        discussion_dto: TaskForRoomDiscussionMessageDto,
+        user_id: Optional[str] = None,
+    ):
         try:
-            task = await self.task_for_room_repo.get_task_by_id(
-                discussion_dto.taskForRoomId
+            acting_user_id = user_id or discussion_dto.memberId
+            ctx = await self.stale_prevention_service.validate_discussion_message(
+                user_id=acting_user_id,
+                task_id=discussion_dto.taskForRoomId,
             )
-            if task is None:
-                raise UseCaseException("Task does not exist or has been deleted")
-
-            is_member = await self.room_repo.is_user_member(
-                task.room_id, discussion_dto.memberId
-            )
-            if not is_member:
-                raise UseCaseException("User is not an active member of this room")
+            task = ctx.task
+            room = ctx.room
 
             created_at_dt = (
                 datetime.fromtimestamp(discussion_dto.createdAt / 1000)
@@ -66,7 +69,7 @@ class AddTaskForRoomDiscussionMessageUseCase:
             discussion_msg = TaskForRoomDiscussionMessage(
                 id=discussion_dto.id,
                 task_for_room_id=discussion_dto.taskForRoomId,
-                member_id=discussion_dto.memberId,
+                member_id=acting_user_id,
                 message=discussion_dto.message,
                 created_at=created_at_dt,
                 updated_at=updated_at_dt,
@@ -82,24 +85,25 @@ class AddTaskForRoomDiscussionMessageUseCase:
                 ),
             )
 
-            await self._send_comment_notifications(task, discussion_dto)
-        except StaleVersionException:
-            raise
-        except UseCaseException:
+            await self._send_comment_notifications(
+                task, room, discussion_dto, acting_user_id
+            )
+        except (StaleVersionException, UseCaseException):
             raise
         except Exception as e:
             raise UseCaseException(str(e))
 
     async def _send_comment_notifications(
-        self, task, discussion_dto: TaskForRoomDiscussionMessageDto
+        self,
+        task,
+        room,
+        discussion_dto: TaskForRoomDiscussionMessageDto,
+        acting_user_id: str,
     ):
         try:
-            task_room = await self.room_repo.get_task_room(task.room_id)
-            room_title = task_room.title if task_room else task.task_name
+            room_title = room.title if room else task.task_name
 
-            commenter = await self.auth_repo.get_user_by_id(
-                discussion_dto.memberId
-            )
+            commenter = await self.auth_repo.get_user_by_id(acting_user_id)
             commenter_name = commenter.name if commenter else "Someone"
 
             active_member_ids = set(
@@ -107,7 +111,7 @@ class AddTaskForRoomDiscussionMessageUseCase:
             )
             previous_commenter_ids = await self.repo.get_commenter_ids_for_task(
                 discussion_dto.taskForRoomId,
-                exclude_user_id=discussion_dto.memberId,
+                exclude_user_id=acting_user_id,
             )
 
             notification_data = {
@@ -118,10 +122,7 @@ class AddTaskForRoomDiscussionMessageUseCase:
             }
 
             creator_id = task.created_by
-            if (
-                creator_id != discussion_dto.memberId
-                and creator_id in active_member_ids
-            ):
+            if creator_id != acting_user_id and creator_id in active_member_ids:
                 await send_notification_to_user(
                     user_id=creator_id,
                     title=room_title,

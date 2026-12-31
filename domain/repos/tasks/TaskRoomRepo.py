@@ -44,6 +44,10 @@ class TaskRoomRepo(ABC):
         pass
 
     @abstractmethod
+    async def get_task_room_member(self, room_id: str, member_id: str):
+        pass
+
+    @abstractmethod
     async def is_user_admin(self, room_id: str, user_id: str) -> bool:
         pass
 
