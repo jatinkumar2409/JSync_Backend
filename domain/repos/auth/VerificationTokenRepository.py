@@ -3,7 +3,7 @@ from typing import Optional
 
 from data.models.verification_token_model import (
     VerificationToken,
-    VerificationTokenPurpose,
+    VerificationTokenIntent,
 )
 
 
@@ -19,7 +19,7 @@ class VerificationTokenRepository(ABC):
     async def find(
         self,
         token: str,
-        purpose: VerificationTokenPurpose,
+        purpose: VerificationTokenIntent,
         email: Optional[str] = None,
     ) -> Optional[VerificationToken]:
         pass

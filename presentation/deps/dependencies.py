@@ -50,11 +50,19 @@ from domain.usecases.tasks.task_for_room_discussion_messages.UpdateTaskForRoomDi
 )
 from domain.usecases.tasks.task_room.AddTaskRoomUseCase import AddTaskRoomUseCase
 from domain.usecases.tasks.task_room.AssignUserToTaskUseCase import AssignUserToTaskUseCase
+from domain.usecases.tasks.task_room.ChangeRoomPasswordUseCase import ChangeRoomPasswordUseCase
+from domain.usecases.tasks.task_room.CreateGroupAdminUseCase import CreateGroupAdminUseCase
+from domain.usecases.tasks.task_room.DeleteGroupUseCase import DeleteGroupUseCase
 from domain.usecases.tasks.task_room.JoinTaskRoomUseCase import JoinTaskRoomUseCase
+from domain.usecases.tasks.task_room.LeaveGroupUseCase import LeaveGroupUseCase
+from domain.usecases.tasks.task_room.RemoveAsAdminUseCase import RemoveAsAdminUseCase
+from domain.usecases.tasks.task_room.RemoveMemberFromRoomUseCase import RemoveMemberFromRoomUseCase
 from domain.usecases.tasks.task_room.RemoveTaskAssignmentUseCase import RemoveTaskAssignmentUseCase
 from domain.usecases.tasks.task_room.RemoveTaskRoomUseCase import RemoveTaskRoomUseCase
+from domain.usecases.tasks.task_room.SaveRoomSettingsUseCase import SaveRoomSettingsUseCase
 from domain.usecases.tasks.task_room.UpdateTaskRoomUseCase import UpdateTaskRoomUseCase
 from domain.usecases.tasks.task_room.ValidateRoomAdminAndGetMembersUseCase import ValidateRoomAdminAndGetMembersUseCase
+from domain.usecases.tasks.task_room.VerifyAndResetRoomPasswordUseCase import VerifyAndResetRoomPasswordUseCase
 from domain.usecases.tasks.task_room_members.AddTaskRoomMemberUseCase import AddTaskRoomMemberUseCase
 from domain.usecases.tasks.task_room_members.RemoveTaskRoomMemberUseCase import RemoveTaskRoomMemberUseCase
 
@@ -196,6 +204,62 @@ def update_task_room_use_case(
     conn_repo=Depends(get_task_connection_repo),
 ):
     return UpdateTaskRoomUseCase(repo, conn_repo)
+
+
+def change_room_password_use_case(
+    repo=Depends(get_task_room_repo),
+):
+    return ChangeRoomPasswordUseCase(repo)
+
+
+def verify_and_reset_room_password_use_case(
+    repo=Depends(get_task_room_repo),
+    auth_repo=Depends(get_user_repo),
+    email_verification_service=Depends(get_email_verification_service),
+):
+    return VerifyAndResetRoomPasswordUseCase(
+        repo, auth_repo, email_verification_service
+    )
+
+
+def save_room_settings_use_case(
+    repo=Depends(get_task_room_repo),
+    conn_repo=Depends(get_task_connection_repo),
+):
+    return SaveRoomSettingsUseCase(repo, conn_repo)
+
+
+def create_group_admin_use_case(
+    repo=Depends(get_task_room_repo),
+):
+    return CreateGroupAdminUseCase(repo)
+
+
+def leave_group_use_case(
+    repo=Depends(get_task_room_repo),
+    conn_repo=Depends(get_task_connection_repo),
+):
+    return LeaveGroupUseCase(repo, conn_repo)
+
+
+def delete_group_use_case(
+    repo=Depends(get_task_room_repo),
+    conn_repo=Depends(get_task_connection_repo),
+):
+    return DeleteGroupUseCase(repo, conn_repo)
+
+
+def remove_member_from_room_use_case(
+    repo=Depends(get_task_room_repo),
+    conn_repo=Depends(get_task_connection_repo),
+):
+    return RemoveMemberFromRoomUseCase(repo, conn_repo)
+
+
+def remove_as_admin_use_case(
+    repo=Depends(get_task_room_repo),
+):
+    return RemoveAsAdminUseCase(repo)
 
 
 def assign_user_to_task_use_case(

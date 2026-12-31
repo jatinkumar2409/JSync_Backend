@@ -1,12 +1,12 @@
 from pydantic import BaseModel, ConfigDict, Field
 
-from data.models.verification_token_model import VerificationTokenPurpose
+from data.models.verification_token_model import VerificationTokenIntent
 
 
 class SendVerificationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    purpose: VerificationTokenPurpose
+    intent: VerificationTokenIntent
     email: str
 
 

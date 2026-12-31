@@ -24,6 +24,15 @@ class EmailRepositoryImpl(EmailRepository):
 
         await self._send(message)
 
+    async def change_room_password_mail(self, to_email: str, token: str):
+        message = EmailMessage()
+        message["From"] = os.environ["SMTP_EMAIL"]
+        message["To"] = to_email
+        message["Subject"] = "Reset your room password"
+        message.set_content(f"Your room password reset token is:\n{token}")
+
+        await self._send(message)
+
     async def _send(self, message: EmailMessage):
         await aiosmtplib.send(
             message,

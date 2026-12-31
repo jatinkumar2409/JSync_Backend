@@ -7,7 +7,7 @@ from data.helpers.db import AsyncSessionLocal
 from data.helpers.exceptions import RepoException
 from data.models.verification_token_model import (
     VerificationToken,
-    VerificationTokenPurpose,
+    VerificationTokenIntent,
 )
 from domain.repos.auth.VerificationTokenRepository import VerificationTokenRepository
 
@@ -28,7 +28,7 @@ class VerificationTokenRepositoryImpl(VerificationTokenRepository):
     async def find(
         self,
         token: str,
-        purpose: VerificationTokenPurpose,
+        purpose: VerificationTokenIntent,
         email: Optional[str] = None,
     ) -> Optional[VerificationToken]:
         conditions = [

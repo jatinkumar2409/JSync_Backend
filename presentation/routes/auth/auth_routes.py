@@ -8,7 +8,7 @@ from data.helpers.exceptions import (
 )
 from data.helpers.jwt_auth import verify_token
 from data.models.user_model import User
-from data.models.verification_token_model import VerificationTokenPurpose
+from data.models.verification_token_model import VerificationTokenIntent
 from data.schemas.auth_response_schema import SignInResponseDto
 from data.schemas.fcm_token_schema import SaveFcmTokenRequestDto
 from data.schemas.user_schema import Sign_In_Request, Sign_Up_Request
@@ -57,7 +57,7 @@ async def verify_token_and_sign_up(
 ):
     email = await service.verify_token(
         req.token,
-        VerificationTokenPurpose.EMAIL_VERIFICATION,
+        VerificationTokenIntent.EMAIL_VERIFICATION,
     )
     if email is None:
         raise HTTPException(status_code=400, detail="Invalid or expired verification token")

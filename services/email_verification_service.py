@@ -7,7 +7,7 @@ from data.impls.auth.VerificationTokenRepositoryImpl import (
 )
 from data.models.verification_token_model import (
     VerificationToken,
-    VerificationTokenPurpose,
+    VerificationTokenIntent,
 )
 
 
@@ -25,7 +25,7 @@ class EmailVerificationService:
     async def send_verification(
         self,
         email: str,
-        purpose: VerificationTokenPurpose,
+        purpose: VerificationTokenIntent,
     ) -> bool:
         token = f"{secrets.randbelow(1_000_000):06d}"
         verification_token = VerificationToken(
@@ -38,10 +38,14 @@ class EmailVerificationService:
         await self.verification_token_repo.save(verification_token)
 
         try:
-            if purpose == VerificationTokenPurpose.EMAIL_VERIFICATION:
+            if purpose == VerificationTokenIntent.EMAIL_VERIFICATION:
                 await self.email_repo.send_verification_mail(email, token)
-            else:
+            elif purpose == VerificationTokenIntent.ACCOUNT_PASSWORD_RESET:
                 await self.email_repo.change_password_mail(email, token)
+            elif purpose == VerificationTokenIntent.ROOM_PASSWORD_RESET:
+                await self.email_repo.change_room_password_mail(email, token)
+            else:
+                raise ValueError(f"Unsupported verification intent: {purpose}")
             return True
         except Exception:
             await self.verification_token_repo.delete(token)
@@ -50,7 +54,7 @@ class EmailVerificationService:
     async def verify_token(
         self,
         token: str,
-        purpose: VerificationTokenPurpose,
+        purpose: VerificationTokenIntent,
     ) -> str | None:
         verification_token = await self.verification_token_repo.find(
             token,

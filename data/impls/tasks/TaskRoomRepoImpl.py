@@ -565,3 +565,226 @@ class TaskRoomRepoImpl(TaskRoomRepo):
                 logger.exception("Failed to get room settings map")
                 raise RepoException(str(e))
 
+    async def update_room_password(
+        self, room_id: str, new_password_hash: str
+    ) -> TaskRoom:
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    update(TaskRoom)
+                    .where(
+                        TaskRoom.id == room_id,
+                        TaskRoom.is_deleted.is_(False),
+                    )
+                    .values(
+                        password=new_password_hash,
+                        updated_at=datetime.now(timezone.utc).replace(tzinfo=None),
+                        version=TaskRoom.version + 1,
+                    )
+                    .returning(TaskRoom)
+                )
+                updated_room = result.scalar_one_or_none()
+                if updated_room is None:
+                    await db.rollback()
+                    raise RepoException("Task room does not exist")
+                await db.commit()
+                return updated_room
+            except RepoException:
+                await db.rollback()
+                raise
+            except Exception as e:
+                await db.rollback()
+                logger.exception("Failed to update room password")
+                raise RepoException(str(e))
+
+    async def save_room_settings(
+        self,
+        room_id: str,
+        allow_members_to_create_tasks: bool,
+        allow_members_to_assign_tasks: bool,
+    ) -> TaskRoomSettings:
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    update(TaskRoomSettings)
+                    .where(TaskRoomSettings.task_room_id == room_id)
+                    .values(
+                        allow_members_to_create_tasks=allow_members_to_create_tasks,
+                        allow_members_to_assign_tasks=allow_members_to_assign_tasks,
+                        version=TaskRoomSettings.version + 1,
+                    )
+                    .returning(TaskRoomSettings)
+                )
+                settings = result.scalar_one_or_none()
+                if settings is None:
+                    settings = TaskRoomSettings(
+                        task_room_id=room_id,
+                        allow_members_to_create_tasks=allow_members_to_create_tasks,
+                        allow_members_to_assign_tasks=allow_members_to_assign_tasks,
+                        version=1,
+                    )
+                    db.add(settings)
+                    await db.commit()
+                    await db.refresh(settings)
+                    return settings
+                await db.commit()
+                return settings
+            except Exception as e:
+                await db.rollback()
+                logger.exception("Failed to save room settings")
+                raise RepoException(str(e))
+
+    async def promote_member_to_admin(
+        self, room_id: str, member_id: str
+    ) -> TaskRoomMember:
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    update(TaskRoomMember)
+                    .where(
+                        TaskRoomMember.task_room_id == room_id,
+                        TaskRoomMember.member_id == member_id,
+                        TaskRoomMember.removedOn.is_(None),
+                    )
+                    .values(
+                        isAdmin=True,
+                        version=TaskRoomMember.version + 1,
+                    )
+                    .returning(TaskRoomMember)
+                )
+                member = result.scalar_one_or_none()
+                if member is None:
+                    await db.rollback()
+                    raise RepoException("Active member not found in group")
+                await db.commit()
+                return member
+            except RepoException:
+                await db.rollback()
+                raise
+            except Exception as e:
+                await db.rollback()
+                logger.exception("Failed to promote member to admin")
+                raise RepoException(str(e))
+
+    async def count_active_admins(self, room_id: str) -> int:
+        async with AsyncSessionLocal() as db:
+            try:
+                room_result = await db.execute(
+                    select(TaskRoom).where(
+                        TaskRoom.id == room_id,
+                        TaskRoom.is_deleted.is_(False),
+                    )
+                )
+                room = room_result.scalar_one_or_none()
+                if room is None:
+                    return 0
+
+                admins_result = await db.execute(
+                    select(TaskRoomMember.member_id).where(
+                        TaskRoomMember.task_room_id == room_id,
+                        TaskRoomMember.isAdmin.is_(True),
+                        TaskRoomMember.removedOn.is_(None),
+                    )
+                )
+                admin_ids = set(admins_result.scalars().all())
+                admin_ids.add(room.creator_id)
+                return len(admin_ids)
+            except Exception as e:
+                logger.exception("Failed to count active admins")
+                raise RepoException(str(e))
+
+    async def leave_task_room(
+        self, room_id: str, member_id: str
+    ) -> TaskRoomMember:
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    update(TaskRoomMember)
+                    .where(
+                        TaskRoomMember.task_room_id == room_id,
+                        TaskRoomMember.member_id == member_id,
+                        TaskRoomMember.removedOn.is_(None),
+                    )
+                    .values(
+                        isAdmin=False,
+                        removedOn=datetime.now(timezone.utc).replace(tzinfo=None),
+                        version=TaskRoomMember.version + 1,
+                    )
+                    .returning(TaskRoomMember)
+                )
+                member = result.scalar_one_or_none()
+                if member is None:
+                    await db.rollback()
+                    raise RepoException("Active member not found in group")
+                await db.commit()
+                return member
+            except RepoException:
+                await db.rollback()
+                raise
+            except Exception as e:
+                await db.rollback()
+                logger.exception("Failed to leave task room")
+                raise RepoException(str(e))
+
+    async def soft_delete_task_room(self, room_id: str) -> TaskRoom:
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    update(TaskRoom)
+                    .where(
+                        TaskRoom.id == room_id,
+                        TaskRoom.is_deleted.is_(False),
+                    )
+                    .values(
+                        is_deleted=True,
+                        updated_at=datetime.now(timezone.utc).replace(tzinfo=None),
+                        version=TaskRoom.version + 1,
+                    )
+                    .returning(TaskRoom)
+                )
+                room = result.scalar_one_or_none()
+                if room is None:
+                    await db.rollback()
+                    raise RepoException("Task room does not exist")
+                await db.commit()
+                return room
+            except RepoException:
+                await db.rollback()
+                raise
+            except Exception as e:
+                await db.rollback()
+                logger.exception("Failed to soft delete task room")
+                raise RepoException(str(e))
+
+    async def demote_admin_to_member(
+        self, room_id: str, member_id: str
+    ) -> TaskRoomMember:
+        async with AsyncSessionLocal() as db:
+            try:
+                result = await db.execute(
+                    update(TaskRoomMember)
+                    .where(
+                        TaskRoomMember.task_room_id == room_id,
+                        TaskRoomMember.member_id == member_id,
+                        TaskRoomMember.removedOn.is_(None),
+                    )
+                    .values(
+                        isAdmin=False,
+                        version=TaskRoomMember.version + 1,
+                    )
+                    .returning(TaskRoomMember)
+                )
+                member = result.scalar_one_or_none()
+                if member is None:
+                    await db.rollback()
+                    raise RepoException("Active member not found in group")
+                await db.commit()
+                return member
+            except RepoException:
+                await db.rollback()
+                raise
+            except Exception as e:
+                await db.rollback()
+                logger.exception("Failed to remove admin privileges")
+                raise RepoException(str(e))
+

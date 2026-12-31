@@ -3,6 +3,7 @@ from abc import ABC, abstractmethod
 from data.models.task_for_room_assignee_model import TaskForRoomAssignee
 from data.models.task_room_member_model import TaskRoomMember
 from data.models.task_room_model import TaskRoom
+from data.models.task_room_settings_model import TaskRoomSettings
 
 
 class TaskRoomRepo(ABC):
@@ -88,4 +89,45 @@ class TaskRoomRepo(ABC):
 
     @abstractmethod
     async def get_room_settings_map(self, room_ids: list[str]):
+        pass
+
+    @abstractmethod
+    async def update_room_password(
+        self, room_id: str, new_password_hash: str
+    ) -> TaskRoom:
+        pass
+
+    @abstractmethod
+    async def save_room_settings(
+        self,
+        room_id: str,
+        allow_members_to_create_tasks: bool,
+        allow_members_to_assign_tasks: bool,
+    ) -> TaskRoomSettings:
+        pass
+
+    @abstractmethod
+    async def promote_member_to_admin(
+        self, room_id: str, member_id: str
+    ) -> TaskRoomMember:
+        pass
+
+    @abstractmethod
+    async def count_active_admins(self, room_id: str) -> int:
+        pass
+
+    @abstractmethod
+    async def leave_task_room(
+        self, room_id: str, member_id: str
+    ) -> TaskRoomMember:
+        pass
+
+    @abstractmethod
+    async def soft_delete_task_room(self, room_id: str) -> TaskRoom:
+        pass
+
+    @abstractmethod
+    async def demote_admin_to_member(
+        self, room_id: str, member_id: str
+    ) -> TaskRoomMember:
         pass

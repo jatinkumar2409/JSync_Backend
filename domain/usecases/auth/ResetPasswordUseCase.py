@@ -1,7 +1,7 @@
 from data.helpers.db import AsyncSessionLocal
 from data.helpers.exceptions import RepoException, UseCaseException
 from data.helpers.password_hashing import hash_password
-from data.models.verification_token_model import VerificationTokenPurpose
+from data.models.verification_token_model import VerificationTokenIntent
 from domain.repos.auth.AuthRepository import AuthRepository
 from services.email_verification_service import EmailVerificationService
 
@@ -18,7 +18,7 @@ class ResetPasswordUseCase:
     async def execute(self, token: str, new_password: str) -> bool:
         email = await self.email_verification_service.verify_token(
             token,
-            VerificationTokenPurpose.PASSWORD_RESET,
+            VerificationTokenIntent.ACCOUNT_PASSWORD_RESET,
         )
         if email is None:
             raise UseCaseException("Invalid or expired verification token")

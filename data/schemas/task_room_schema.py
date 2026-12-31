@@ -60,3 +60,36 @@ class JoinRoomResponseDto(BaseModel):
     tasks: list[TaskForRoomDto]
     taskCompletions: list[TaskCompletionForRoomDto]
     taskAssignees: list[TaskForRoomAssigneeDto]
+
+
+class ChangeRoomPasswordRequest(BaseModel):
+    roomId: str
+    oldPassword: str
+    newPassword: str
+
+
+class VerifyAndResetRoomPasswordRequest(BaseModel):
+    roomId: str
+    token: str
+    password: str
+
+
+class SaveRoomSettingsRequest(BaseModel):
+    roomId: str
+    allow_members_to_create_tasks: bool
+    allow_members_to_assign_tasks: bool
+
+
+class CreateGroupAdminRequest(BaseModel):
+    roomId: str
+    memberId: str
+
+
+class RemoveMemberFromRoomRequest(BaseModel):
+    roomId: str
+    memberId: str
+
+
+class RemoveAsAdminRequest(BaseModel):
+    roomId: str
+    memberId: str

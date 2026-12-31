@@ -5,9 +5,10 @@ from sqlalchemy import Column, DateTime, Enum, String
 from data.helpers.db import Base
 
 
-class VerificationTokenPurpose(str, enum.Enum):
+class VerificationTokenIntent(str, enum.Enum):
     EMAIL_VERIFICATION = "EMAIL_VERIFICATION"
-    PASSWORD_RESET = "PASSWORD_RESET"
+    ACCOUNT_PASSWORD_RESET = "ACCOUNT_PASSWORD_RESET"
+    ROOM_PASSWORD_RESET = "ROOM_PASSWORD_RESET"
 
 
 class VerificationToken(Base):
@@ -18,6 +19,6 @@ class VerificationToken(Base):
     expired_at = Column(DateTime, nullable=False)
     used_at = Column(DateTime, nullable=True, default=None)
     purpose = Column(
-        Enum(VerificationTokenPurpose, name="verification_token_purpose"),
+        Enum(VerificationTokenIntent, name="verification_token_intent"),
         nullable=False,
     )
