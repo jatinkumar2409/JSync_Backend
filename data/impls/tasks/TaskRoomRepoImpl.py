@@ -469,6 +469,25 @@ class TaskRoomRepoImpl(TaskRoomRepo):
                 logger.exception("Failed to get user active room IDs")
                 raise RepoException(str(e))
 
+    async def get_user_all_room_ids(self, user_id: str) -> list[str]:
+        async with AsyncSessionLocal() as db:
+            try:
+                creator_rooms = await db.execute(
+                    select(TaskRoom.id).where(TaskRoom.creator_id == user_id)
+                )
+                member_rooms = await db.execute(
+                    select(TaskRoomMember.task_room_id).where(
+                        TaskRoomMember.member_id == user_id
+                    )
+                )
+                room_ids = set(creator_rooms.scalars().all()).union(
+                    set(member_rooms.scalars().all())
+                )
+                return list(room_ids)
+            except Exception as e:
+                logger.exception("Failed to get user room IDs")
+                raise RepoException(str(e))
+
     async def load_rooms_after_seq(self, room_ids: list[str], after_seq: int):
         if not room_ids:
             return []

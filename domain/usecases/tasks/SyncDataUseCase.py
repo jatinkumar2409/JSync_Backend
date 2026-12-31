@@ -54,7 +54,7 @@ class SyncDataUseCase:
                 self.completion_repo.load_personal_task_completions_after_seq(
                     user_id, after_seq
                 ),
-                self.room_repo.get_user_active_room_ids(user_id),
+                self.room_repo.get_user_all_room_ids(user_id),
             )
 
             tasks_dto = [TaskDTO.from_model(t) for t in tasks_task]

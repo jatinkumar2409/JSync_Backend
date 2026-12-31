@@ -64,6 +64,10 @@ class TaskRoomRepo(ABC):
         pass
 
     @abstractmethod
+    async def get_user_all_room_ids(self, user_id: str):
+        pass
+
+    @abstractmethod
     async def load_rooms_after_seq(self, room_ids: list[str], after_seq: int):
         pass
 

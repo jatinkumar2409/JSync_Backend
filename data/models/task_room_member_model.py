@@ -13,7 +13,7 @@ class TaskRoomMember(Base):
     version = Column(BigInteger, nullable=False, default=1)
     joinedAt = Column(
         DateTime,
-        nullable=True,
+        nullable=False,
         default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
     )
     removedOn = Column(DateTime, nullable=True)
