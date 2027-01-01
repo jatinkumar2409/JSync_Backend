@@ -509,3 +509,50 @@ async def test_validate_room_admin_and_get_members_use_case():
         await uc.execute("room-1", "u-2")
 
     assert await uc.execute("room-1", "c-1") == ["c-1", "u-2"]
+
+
+async def test_broadcast_to_room_includes_removed_or_leaving_member(
+    monkeypatch,
+):
+    from data.impls.tasks.ConnectionRepoImpl import ConnectionRepoImpl
+    from data.schemas.task_room_member_schema import TaskRoomMemberDto
+
+    conn_repo = ConnectionRepoImpl()
+    conn_repo._get_room_members = AsyncMock(return_value=["c-1", "u-3"])
+
+    ws_creator = MagicMock()
+    ws_creator.send_json = AsyncMock()
+    ws_removed = MagicMock()
+    ws_removed.send_json = AsyncMock()
+    conn_repo.connections["c-1"].append(ws_creator)
+    conn_repo.connections["u-2"].append(ws_removed)
+
+    msg = RemoveMemberMessage(
+        taskRoomId="room-1",
+        member=TaskRoomMemberDto(
+            memberId="u-2",
+            taskRoomId="room-1",
+            isAdmin=False,
+            version=2,
+            joinedAt=1000,
+            removedOn=2000,
+        ),
+    )
+    await conn_repo.broadcast_to_room("room-1", msg)
+
+    ws_creator.send_json.assert_awaited_once()
+    ws_removed.send_json.assert_awaited_once()
+    sent_payload = ws_removed.send_json.call_args[0][0]
+    assert sent_payload == {
+        "type": "remove_member",
+        "taskRoomId": "room-1",
+        "member": {
+            "memberId": "u-2",
+            "taskRoomId": "room-1",
+            "isAdmin": False,
+            "version": 2,
+            "joinedAt": 1000,
+            "removedOn": 2000,
+        },
+    }
+    assert "excludeIds" not in sent_payload

@@ -109,7 +109,6 @@ class RemoveMemberMessage(BaseModel):
     type: Literal["remove_member", "remove_member_from_room"] = "remove_member"
     taskRoomId: str
     member: TaskRoomMemberDto
-    excludeIds: Optional[list[str]] = None
 
 
 class AddMemberToRoomMessage(BaseModel):
@@ -124,7 +123,6 @@ class RemoveMemberFromRoomMessage(BaseModel):
     type: Literal["remove_member_from_room"] = "remove_member_from_room"
     taskRoomId: str
     member: TaskRoomMemberDto
-    excludeIds: Optional[list[str]] = None
 
 
 class UpdateRoomMessage(BaseModel):

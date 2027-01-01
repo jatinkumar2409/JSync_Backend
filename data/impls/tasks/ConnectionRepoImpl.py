@@ -167,7 +167,7 @@ class ConnectionRepoImpl(ConnectionRepository):
             excluded.update(msg_exclude_ids)
 
         msg_type = getattr(message_model, "type", type(message_model).__name__)
-        payload = message_model.model_dump(mode="json")
+        payload = message_model.model_dump(mode="json", exclude={"excludeIds"})
 
         print(
             f"[WS Broadcast] _broadcast_to_members called: room_member_targets={member_ids}, excluded={list(excluded)}, msg_type={msg_type}"
@@ -240,6 +240,13 @@ class ConnectionRepoImpl(ConnectionRepository):
                 message_model.member.memberId
             )
         member_ids = await self._get_room_members(room_id)
+        if (
+            isinstance(
+                message_model, (RemoveMemberMessage, RemoveMemberFromRoomMessage)
+            )
+            and message_model.member.memberId not in member_ids
+        ):
+            member_ids.append(message_model.member.memberId)
         print(
             f"[WS Broadcast] Database returned room members for room_id={room_id}: {member_ids}"
         )
