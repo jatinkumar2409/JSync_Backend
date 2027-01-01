@@ -21,11 +21,6 @@ class FcmTokenRepositoryImpl(FcmTokenRepository):
         device_id: str,
         session: Optional[Any] = None,
     ):
-        print(
-            f"[FcmTokenRepo] save_fcm_token called: user_id={user_id}, fcm_token={fcm_token}"
-        )
-        logger.info(f"save_fcm_token called for user_id={user_id}, token={fcm_token}")
-
         if session is not None:
             try:
                 return await self._save_fcm_token(
@@ -52,7 +47,6 @@ class FcmTokenRepositoryImpl(FcmTokenRepository):
             except FcmTokenConflictException:
                 raise
             except SQLAlchemyError as exc:
-                print(f"[FcmTokenRepo] Error saving FCM token: {exc}")
                 logger.error(
                     "Error saving FCM token for user_id=%s, device_id=%s: %s",
                     user_id,
@@ -102,9 +96,6 @@ class FcmTokenRepositoryImpl(FcmTokenRepository):
     async def delete_fcm_token(
         self, fcm_token: str, session: Optional[Any] = None
     ):
-        print(f"[FcmTokenRepo] delete_fcm_token called for token={fcm_token}")
-        logger.info(f"delete_fcm_token called for token={fcm_token}")
-
         if session is not None:
             try:
                 await session.execute(
@@ -121,7 +112,7 @@ class FcmTokenRepositoryImpl(FcmTokenRepository):
                         delete(FcmToken).where(FcmToken.fcm_token == fcm_token)
                     )
             except SQLAlchemyError as exc:
-                print(f"[FcmTokenRepo] Error deleting FCM token: {exc}")
+                logger.error("Error deleting FCM token: %s", exc, exc_info=True)
                 raise RepoException(str(exc)) from exc
 
     async def get_user_fcm_tokens(
@@ -141,9 +132,12 @@ class FcmTokenRepositoryImpl(FcmTokenRepository):
                 result = await db.execute(
                     select(FcmToken.fcm_token).where(FcmToken.user_id == user_id)
                 )
-                tokens = list(result.scalars().all())
-                print(f"[FcmTokenRepo] Found {len(tokens)} tokens for user_id={user_id}")
-                return tokens
+                return list(result.scalars().all())
             except SQLAlchemyError as exc:
-                print(f"[FcmTokenRepo] Error getting FCM tokens: {exc}")
+                logger.error(
+                    "Error getting FCM tokens for user_id=%s: %s",
+                    user_id,
+                    exc,
+                    exc_info=True,
+                )
                 raise RepoException(str(exc)) from exc

@@ -1,3 +1,5 @@
+import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -22,18 +24,53 @@ from presentation.routes.tasks_for_room.task_completion_for_room_routes import (
 from presentation.routes.tasks_for_room.task_for_room_routes import task_for_room_router
 from presentation.routes.token.rotate_notification_token import notification_token_router
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
         initialize_firebase()
-        print("Firebase initialized successfully")
+        logger.info("Firebase initialized successfully")
     except Exception as exc:
         raise RuntimeError("Firebase initialization failed") from exc
     yield
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start_time = time.perf_counter()
+    client_ip = request.client.host if request.client else "-"
+    try:
+        response = await call_next(request)
+    except Exception:
+        duration_ms = (time.perf_counter() - start_time) * 1000
+        logger.exception(
+            "%s %s -> 500 (%.2fms) client=%s",
+            request.method,
+            request.url.path,
+            duration_ms,
+            client_ip,
+        )
+        raise
+
+    duration_ms = (time.perf_counter() - start_time) * 1000
+    logger.info(
+        "%s %s -> %d (%.2fms) client=%s",
+        request.method,
+        request.url.path,
+        response.status_code,
+        duration_ms,
+        client_ip,
+    )
+    return response
 
 
 @app.exception_handler(HTTPException)

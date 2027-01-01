@@ -43,13 +43,6 @@ class AddTaskForRoomUseCase:
                 room_id=task_dto.roomId,
             )
 
-            print(
-                f"[AddTaskForRoomUseCase] Executing add task for room_id={task_dto.roomId}, task_id={task_dto.id}"
-            )
-            logger.info(
-                f"Executing add task for room_id={task_dto.roomId}, task_id={task_dto.id}"
-            )
-
             due_at_dt = (
                 datetime.fromtimestamp(task_dto.dueAt / 1000)
                 if task_dto.dueAt
@@ -97,22 +90,12 @@ class AddTaskForRoomUseCase:
                 for assignee_dto in task_dto.taskAssignees
             ]
             await self.repo.save_task_for_room(task_for_room, assignees)
-
-            print(
-                f"[AddTaskForRoomUseCase] Task saved to DB. Initiating broadcast_to_room for room_id={task_dto.roomId}"
-            )
-            logger.info(
-                f"Task saved to DB. Initiating broadcast_to_room for room_id={task_dto.roomId}"
-            )
             await self.conn_repo.broadcast_to_room(
                 task_dto.roomId,
                 AddTaskForRoomMessage(
                     taskRoomId=task_dto.roomId,
                     task=task_dto,
                 ),
-            )
-            print(
-                f"[AddTaskForRoomUseCase] Broadcast call finished for room_id={task_dto.roomId}"
             )
 
             # Send Push Notification to Assignees

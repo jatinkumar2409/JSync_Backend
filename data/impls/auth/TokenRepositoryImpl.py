@@ -1,3 +1,4 @@
+import logging
 import uuid
 from typing import Any, Optional
 
@@ -9,6 +10,8 @@ from data.helpers.exceptions import RepoException
 from data.helpers.jwt_auth import create_refresh_token
 from data.models.session_model import Session
 from domain.repos.auth.TokenRepository import TokenRepository
+
+logger = logging.getLogger(__name__)
 
 
 class TokenRepositoryImpl(TokenRepository):
@@ -24,11 +27,8 @@ class TokenRepositoryImpl(TokenRepository):
                 await session.flush()
                 await session.refresh(session_obj)
                 return session_obj
-            except IntegrityError as e:
-                print(e)
-                raise RepoException(str(e))
-            except SQLAlchemyError as e:
-                print(e)
+            except (IntegrityError, SQLAlchemyError) as e:
+                logger.exception("Failed to save session")
                 raise RepoException(str(e))
 
         async with AsyncSessionLocal() as db:
@@ -37,11 +37,8 @@ class TokenRepositoryImpl(TokenRepository):
                     db.add(session_obj)
                 await db.refresh(session_obj)
                 return session_obj
-            except IntegrityError as e:
-                print(e)
-                raise RepoException(str(e))
-            except SQLAlchemyError as e:
-                print(e)
+            except (IntegrityError, SQLAlchemyError) as e:
+                logger.exception("Failed to save session")
                 raise RepoException(str(e))
 
     async def delete_session(self, user_id: str, session: Optional[Any] = None):
@@ -51,7 +48,7 @@ class TokenRepositoryImpl(TokenRepository):
                 await session.execute(_del)
                 return
             except SQLAlchemyError as e:
-                print(e)
+                logger.exception("Failed to delete session")
                 raise RepoException(str(e))
 
         async with AsyncSessionLocal() as db:
@@ -60,5 +57,5 @@ class TokenRepositoryImpl(TokenRepository):
                     _del = delete(Session).where(Session.user_id == user_id)
                     await db.execute(_del)
             except SQLAlchemyError as e:
-                print(e)
+                logger.exception("Failed to delete session")
                 raise RepoException(str(e))

@@ -1,5 +1,9 @@
+import logging
+
 from fastapi import FastAPI, APIRouter, Depends, Body, HTTPException , Request, Response
 from starlette.responses import JSONResponse
+
+logger = logging.getLogger(__name__)
 
 from data.helpers.exceptions import (
     FcmTokenConflictException,
@@ -43,7 +47,7 @@ async def send_verification(
     service: EmailVerificationService = Depends(get_email_verification_service),
 ):
     try:
-        await service.send_verification(email=req.email, purpose=req.purpose)
+        await service.send_verification(email=req.email, intent=req.intent)
         return {"success": True}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -111,7 +115,7 @@ async def sign_up(req : Sign_Up_Request = Body(...), usecase : RegisterUserUseCa
    except FcmTokenConflictException as e:
        raise HTTPException(status_code=409, detail={"message": str(e)})
    except Exception as e:
-       print(e)
+       logger.exception("Sign up failed")
        return HTTPException(status_code=500, detail=str(e))
 
 @auth_router.post("/sign_in", response_model=SignInResponseDto)
@@ -139,7 +143,7 @@ async def sign_in(
    except UseCaseException as e:
        raise HTTPException(status_code=404, detail=e.args[0])
    except Exception as e:
-       print(e)
+       logger.exception("Sign in failed")
        raise HTTPException(status_code=500, detail=str(e))
 
 

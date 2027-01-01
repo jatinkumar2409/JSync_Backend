@@ -25,7 +25,7 @@ class EmailVerificationService:
     async def send_verification(
         self,
         email: str,
-        purpose: VerificationTokenIntent,
+        intent: VerificationTokenIntent,
     ) -> bool:
         token = f"{secrets.randbelow(1_000_000):06d}"
         verification_token = VerificationToken(
@@ -33,41 +33,37 @@ class EmailVerificationService:
             token=token,
             expired_at=datetime.now() + timedelta(minutes=10),
             used_at=None,
-            purpose=purpose,
+            intent=intent,
         )
         await self.verification_token_repo.save(verification_token)
 
-        try:
-            if purpose == VerificationTokenIntent.EMAIL_VERIFICATION:
-                await self.email_repo.send_verification_mail(email, token)
-            elif purpose == VerificationTokenIntent.ACCOUNT_PASSWORD_RESET:
-                await self.email_repo.change_password_mail(email, token)
-            elif purpose == VerificationTokenIntent.ROOM_PASSWORD_RESET:
-                await self.email_repo.change_room_password_mail(email, token)
-            else:
-                raise ValueError(f"Unsupported verification intent: {purpose}")
-            return True
-        except Exception:
-            await self.verification_token_repo.delete(token)
-            raise
+        if intent == VerificationTokenIntent.EMAIL_VERIFICATION:
+            await self.email_repo.send_verification_mail(email, token)
+        elif intent == VerificationTokenIntent.ACCOUNT_PASSWORD_RESET:
+            await self.email_repo.change_password_mail(email, token)
+        elif intent == VerificationTokenIntent.ROOM_PASSWORD_RESET:
+            await self.email_repo.change_room_password_mail(email, token)
+        else:
+            raise ValueError(f"Unsupported verification intent: {intent}")
+        return True
 
     async def verify_token(
         self,
         token: str,
-        purpose: VerificationTokenIntent,
+        intent: VerificationTokenIntent,
     ) -> str | None:
         verification_token = await self.verification_token_repo.find(
             token,
-            purpose,
+            intent,
         )
         if verification_token is None:
             return None
         if verification_token.used_at is not None:
-            await self.verification_token_repo.delete(token)
             return None
         if verification_token.expired_at <= datetime.now():
-            await self.verification_token_repo.delete(token)
             return None
 
-        await self.verification_token_repo.delete(token)
+        marked = await self.verification_token_repo.mark_as_used(token)
+        if not marked:
+            return None
         return verification_token.email

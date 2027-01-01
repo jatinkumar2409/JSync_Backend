@@ -51,9 +51,6 @@ class LogUserInUseCase:
                     access_token = create_access_token(user_dict.model_dump())
 
                     if self.fcm_repo:
-                        print(
-                            f"[LogUserInUseCase] Saving FCM token for user_id={user.id}"
-                        )
                         await self.fcm_repo.save_fcm_token(
                             user_id=user.id,
                             fcm_token=fcm_token,
@@ -65,8 +62,6 @@ class LogUserInUseCase:
         except FcmTokenConflictException:
             raise
         except RepoException as e:
-            print(e)
             raise UseCaseException(str(e))
         except Exception as e:
-            print(e)
             raise UseCaseException(str(e))

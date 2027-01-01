@@ -18,7 +18,7 @@ class VerificationToken(Base):
     email = Column(String, nullable=False, index=True)
     expired_at = Column(DateTime, nullable=False)
     used_at = Column(DateTime, nullable=True, default=None)
-    purpose = Column(
+    intent = Column(
         Enum(VerificationTokenIntent, name="verification_token_intent"),
         nullable=False,
     )

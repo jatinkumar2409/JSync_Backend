@@ -111,10 +111,8 @@ class ConnectionRepoImpl(ConnectionRepository):
 
     async def connect(self, user_id, websocket):
         self.connections[user_id].append(websocket)
-        print("Websocket connected with " + user_id)
 
     async def disconnect(self, user_id, websocket):
-        print("disconnect has been called")
         if user_id in self.connections:
             if websocket in self.connections[user_id]:
                 self.connections[user_id].remove(websocket)
@@ -169,45 +167,20 @@ class ConnectionRepoImpl(ConnectionRepository):
         msg_type = getattr(message_model, "type", type(message_model).__name__)
         payload = message_model.model_dump(mode="json", exclude={"excludeIds"})
 
-        print(
-            f"[WS Broadcast] _broadcast_to_members called: room_member_targets={member_ids}, excluded={list(excluded)}, msg_type={msg_type}"
-        )
-        logger.info(
-            f"_broadcast_to_members called: room_member_targets={member_ids}, excluded={list(excluded)}, msg_type={msg_type}"
-        )
-
         for member_id in member_ids:
             if member_id in excluded:
-                print(f"[WS Broadcast] Skipping excluded member_id={member_id}")
                 continue
             sockets = tuple(self.connections.get(member_id, ()))
-            if not sockets:
-                print(
-                    f"[WS Broadcast] NO ACTIVE WS CONNECTIONS found in memory for member_id={member_id}"
-                )
-                logger.warning(
-                    f"No active WS connection found for member_id={member_id}"
-                )
-            else:
-                print(
-                    f"[WS Broadcast] Found {len(sockets)} active socket connection(s) for member_id={member_id}. Sending JSON payload..."
-                )
-                logger.info(
-                    f"Sending WS payload to member_id={member_id} ({len(sockets)} socket(s))"
-                )
-                for connection in sockets:
-                    try:
-                        await connection.send_json(payload)
-                        print(
-                            f"[WS Broadcast] SUCCESS: Payload sent to member_id={member_id}"
-                        )
-                    except Exception as e:
-                        print(
-                            f"[WS Broadcast] ERROR sending WS payload to member_id={member_id}: {e}"
-                        )
-                        logger.error(
-                            f"Error sending payload to member_id={member_id}: {e}"
-                        )
+            for connection in sockets:
+                try:
+                    await connection.send_json(payload)
+                except Exception as e:
+                    logger.error(
+                        "Error sending WS %s payload to member_id=%s: %s",
+                        msg_type,
+                        member_id,
+                        e,
+                    )
 
     async def _broadcast_to_user(self, user_id: str, message_model: BaseModel):
         payload = message_model.model_dump(mode="json")
@@ -220,18 +193,6 @@ class ConnectionRepoImpl(ConnectionRepository):
         message_model: BaseModel,
         exclude_ids: Optional[list[str]] = None,
     ):
-        active_users = list(self.connections.keys())
-        msg_type = getattr(message_model, "type", type(message_model).__name__)
-        print(
-            f"[WS Broadcast] broadcast_to_room initiated for room_id={room_id}, msg_type={msg_type}"
-        )
-        print(
-            f"[WS Broadcast] All active connected user_ids in WS memory: {active_users}"
-        )
-        logger.info(
-            f"broadcast_to_room initiated for room_id={room_id}, active_users={active_users}"
-        )
-
         if (
             isinstance(message_model, (JoinMemberMessage, AddMemberToRoomMessage))
             and message_model.user is None
@@ -247,10 +208,6 @@ class ConnectionRepoImpl(ConnectionRepository):
             and message_model.member.memberId not in member_ids
         ):
             member_ids.append(message_model.member.memberId)
-        print(
-            f"[WS Broadcast] Database returned room members for room_id={room_id}: {member_ids}"
-        )
-        logger.info(f"Room members for room_id={room_id}: {member_ids}")
 
         await self._broadcast_to_members(
             member_ids, message_model, exclude_ids=exclude_ids
@@ -555,7 +512,7 @@ class ConnectionRepoImpl(ConnectionRepository):
                     pass
 
         except (StaleVersionException, UseCaseException, ValidationError) as e:
-            print(f"WebSocket message error for {message_type}: {e}")
+            logger.warning("WebSocket message error for %s: %s", message_type, e)
             await websocket.send_json(
                 ErrorMessage(error=str(e)).model_dump(mode="json")
             )

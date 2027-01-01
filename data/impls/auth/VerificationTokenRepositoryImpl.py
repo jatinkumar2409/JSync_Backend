@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from data.helpers.db import AsyncSessionLocal
@@ -28,12 +29,12 @@ class VerificationTokenRepositoryImpl(VerificationTokenRepository):
     async def find(
         self,
         token: str,
-        purpose: VerificationTokenIntent,
+        intent: VerificationTokenIntent,
         email: Optional[str] = None,
     ) -> Optional[VerificationToken]:
         conditions = [
             VerificationToken.token == token,
-            VerificationToken.purpose == purpose,
+            VerificationToken.intent == intent,
         ]
         if email is not None:
             conditions.append(VerificationToken.email == email)
@@ -42,6 +43,26 @@ class VerificationTokenRepositoryImpl(VerificationTokenRepository):
             try:
                 result = await db.execute(statement)
                 return result.scalar_one_or_none()
+            except SQLAlchemyError as exc:
+                raise RepoException(str(exc))
+
+    async def mark_as_used(
+        self,
+        token: str,
+    ) -> bool:
+        statement = (
+            update(VerificationToken)
+            .where(
+                VerificationToken.token == token,
+                VerificationToken.used_at.is_(None),
+            )
+            .values(used_at=datetime.now())
+        )
+        async with AsyncSessionLocal() as db:
+            try:
+                async with db.begin():
+                    result = await db.execute(statement)
+                return result.rowcount == 1
             except SQLAlchemyError as exc:
                 raise RepoException(str(exc))
 

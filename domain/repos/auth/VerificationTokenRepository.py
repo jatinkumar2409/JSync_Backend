@@ -19,9 +19,16 @@ class VerificationTokenRepository(ABC):
     async def find(
         self,
         token: str,
-        purpose: VerificationTokenIntent,
+        intent: VerificationTokenIntent,
         email: Optional[str] = None,
     ) -> Optional[VerificationToken]:
+        pass
+
+    @abstractmethod
+    async def mark_as_used(
+        self,
+        token: str,
+    ) -> bool:
         pass
 
     @abstractmethod

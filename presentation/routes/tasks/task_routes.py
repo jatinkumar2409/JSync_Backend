@@ -1,8 +1,10 @@
-import traceback
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket
 from fastapi.encoders import jsonable_encoder
 from starlette.websockets import WebSocketDisconnect
+
+logger = logging.getLogger(__name__)
 
 from data.helpers.exceptions import (
     StaleTask,
@@ -114,7 +116,6 @@ async def get_tasks(
 ):
     try:
         token = request.headers.get("Authorization")
-        print(f"token is {token}")
         user = verify_token(token_with_scheme=token, token_type="access")
         if not user:
             raise TokenExpiredException()
@@ -122,10 +123,10 @@ async def get_tasks(
     except TokenExpiredException as e:
         raise HTTPException(status_code=401, detail=str(e))
     except UseCaseException as e:
-        traceback.print_exc()
+        logger.exception("Failed to get tasks")
         raise HTTPException(status_code=500, detail=str(e))
     except Exception as e:
-        traceback.print_exc()
+        logger.exception("Failed to get tasks")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -171,7 +172,7 @@ async def delete_task(
             detail={"error": str(e), "data": jsonable_encoder(e.data)},
         )
     except Exception as e:
-        print(str(e))
+        logger.exception("Failed to delete task")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -220,19 +221,16 @@ async def manage_tasks_websocket(
 ):
     user_id = None
     try:
-        print("WebSocket connection request received", flush=True)
         await websocket.accept()
-        print("Websocket connecting ...")
         user_id = await repo.validate_connection(websocket)
         if not user_id:
             await repo.disconnect(user_id, websocket)
+            return
 
-        print("Websocket connected ...")
+        logger.info("WS /ws/tasks connected user_id=%s", user_id)
         await repo.connect(user_id=user_id, websocket=websocket)
         while True:
             data = await websocket.receive_json()
-            print("Receiving...")
-            print(data)
             await repo.send_message(
                 user_id=user_id,
                 websocket=websocket,
@@ -254,19 +252,20 @@ async def manage_tasks_websocket(
                 remove_task_room_member_use_case=remove_task_room_member,
                 update_task_room_use_case=update_task_room,
             )
-    except TokenExpiredException as e:
-        print("\n\n\n Token expired , closing the connection....")
+    except TokenExpiredException:
+        logger.info("WS /ws/tasks token expired user_id=%s", user_id)
         await websocket.send_json(
             ErrorMessage(error="TOKEN_EXPIRED").model_dump(mode="json")
         )
         await repo.disconnect(user_id, websocket)
 
     except WebSocketDisconnect as e:
-        print("Exception at websocket disconnect is " + str(e))
+        logger.info(
+            "WS /ws/tasks disconnected user_id=%s code=%s", user_id, e.code
+        )
         await repo.disconnect(user_id=user_id, websocket=websocket)
 
-    except Exception as e:
-        print("Exception at exception block is " + str(e))
-        traceback.print_exc()
+    except Exception:
+        logger.exception("WS /ws/tasks error user_id=%s", user_id)
         await repo.disconnect(user_id=user_id, websocket=websocket)
         await websocket.close(code=1011)
