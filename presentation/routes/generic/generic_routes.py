@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 gen_router = APIRouter()
 
 
-@gen_router.get("/")
+@gen_router.api_route("/", methods=["GET", "HEAD"])
 async def test():
     return {"message": "connected"}
 

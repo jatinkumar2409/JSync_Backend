@@ -1,4 +1,6 @@
 import logging
+import os
+import sys
 import time
 from contextlib import asynccontextmanager
 
@@ -25,8 +27,10 @@ from presentation.routes.tasks_for_room.task_for_room_routes import task_for_roo
 from presentation.routes.token.rotate_notification_token import notification_token_router
 
 logging.basicConfig(
-    level=logging.INFO,
+    level=os.getenv("LOG_LEVEL", "INFO").upper(),
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+    stream=sys.stdout,
+    force=True,
 )
 logger = logging.getLogger(__name__)
 
@@ -124,6 +128,6 @@ app.include_router(sync_router)
 app.include_router(notification_token_router)
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def read_root():
     return {"Hello": "World"}
