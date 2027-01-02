@@ -51,6 +51,7 @@ class TaskRoomRepoImpl(TaskRoomRepo):
                             )
                         )
                     db.add(task_room)
+                    await db.flush()
                     db.add(
                         TaskRoomMember(
                             member_id=task_room.creator_id,

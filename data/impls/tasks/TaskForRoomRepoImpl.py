@@ -41,6 +41,7 @@ class TaskForRoomRepoImpl(TaskForRoomRepo):
                     )
                 db.add(task_for_room)
                 if assignees:
+                    await db.flush()
                     db.add_all(assignees)
                 await db.commit()
                 await db.refresh(task_for_room)
